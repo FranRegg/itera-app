@@ -101,3 +101,32 @@ export type LowStockRow = {
   stock_minimo: number;
   category_id: string | null;
 };
+
+export type InvoiceStatus = "draft" | "confirmed";
+export type InvoiceItemMatchStatus = "new" | "linked" | "ignored";
+
+export type Invoice = {
+  id: string;
+  supplier_id: string | null;
+  supplier_name: string | null;
+  invoice_date: string;
+  total_amount: number | null;
+  currency: Currency;
+  exchange_rate: number;
+  storage_path: string | null;
+  ocr_raw: unknown | null;
+  status: InvoiceStatus;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type InvoiceItem = {
+  id: string;
+  invoice_id: string;
+  article_id: string | null;
+  raw_description: string;
+  quantity: number;
+  unit_price: number;
+  match_status: InvoiceItemMatchStatus;
+  created_at: string;
+};

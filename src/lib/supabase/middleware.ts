@@ -30,8 +30,14 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
 
   const isAuthRoute = request.nextUrl.pathname.startsWith("/login");
+  // /auth/* son los endpoints que procesan links de email (invitación,
+  // reset de contraseña): deben poder correr sin sesión previa.
+  const isAuthCallback = request.nextUrl.pathname.startsWith("/auth/");
+  // "/" despacha del lado del cliente (ver src/app/page.tsx): ahí se procesa
+  // el token de los links de invitación/reset antes de decidir a dónde ir.
+  const isRootDispatch = request.nextUrl.pathname === "/";
 
-  if (!data.user && !isAuthRoute) {
+  if (!data.user && !isAuthRoute && !isAuthCallback && !isRootDispatch) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

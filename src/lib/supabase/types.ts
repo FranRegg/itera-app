@@ -19,6 +19,13 @@ export type Supplier = {
   created_at: string;
 };
 
+export type WcSyncStatus = "pending" | "synced" | "error";
+
+export type WcCategory = {
+  id: number;
+  name: string;
+};
+
 export type Article = {
   id: string;
   sku: string | null;
@@ -34,6 +41,16 @@ export type Article = {
   created_by: string | null;
   created_at: string;
   updated_at: string;
+  sell_online: boolean;
+  sale_price: number | null;
+  sale_price_currency: Currency | null;
+  description: string | null;
+  image_path: string | null;
+  wc_category_id: number | null;
+  woocommerce_product_id: number | null;
+  wc_sync_status: WcSyncStatus;
+  wc_sync_error: string | null;
+  wc_last_synced_at: string | null;
 };
 
 export type StockMovementType = "purchase" | "sale" | "job_consumption" | "adjustment" | "return";

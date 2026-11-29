@@ -14,6 +14,8 @@ import {
 import { PriceHistoryChart } from "@/components/stock/price-history-chart";
 import { RegisterPurchaseDialog } from "@/components/stock/register-purchase-dialog";
 import { AdjustStockDialog } from "@/components/stock/adjust-stock-dialog";
+import { OnlineSaleSection } from "@/components/stock/online-sale-section";
+import { listWcCategories } from "@/lib/woocommerce/categories";
 
 const MOVEMENT_LABELS: Record<string, string> = {
   purchase: "Compra",
@@ -32,7 +34,11 @@ export default async function ArticuloDetallePage({
   const article = await getArticle(id);
   if (!article) notFound();
 
-  const [history, movements] = await Promise.all([getPriceHistory(id), listMovements(id)]);
+  const [history, movements, wcCategories] = await Promise.all([
+    getPriceHistory(id),
+    listMovements(id),
+    listWcCategories().catch(() => []),
+  ]);
 
   const isLow = article.stock_actual <= article.stock_minimo;
 
@@ -148,6 +154,8 @@ export default async function ArticuloDetallePage({
           </Table>
         </CardContent>
       </Card>
+
+      <OnlineSaleSection article={article} categories={wcCategories} />
     </div>
   );
 }

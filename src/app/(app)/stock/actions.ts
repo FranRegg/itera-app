@@ -9,6 +9,8 @@ import {
   registerPurchase,
   updateArticle,
 } from "@/lib/services/stock";
+import { updateOnlineSaleSettings, uploadArticleImage } from "@/lib/services/online-sale";
+import { publishArticle } from "@/lib/woocommerce/sync";
 
 export async function createArticleAction(formData: FormData) {
   const name = String(formData.get("name") || "").trim();
@@ -65,4 +67,35 @@ export async function adjustStockAction(articleId: string, formData: FormData) {
   });
   revalidatePath(`/stock/${articleId}`);
   revalidatePath("/stock");
+}
+
+export async function saveOnlineSaleAction(articleId: string, formData: FormData) {
+  const sell_online = formData.get("sell_online") === "on";
+  const sale_price = formData.get("sale_price")
+    ? Number(formData.get("sale_price"))
+    : null;
+
+  await updateOnlineSaleSettings(articleId, {
+    sell_online,
+    sale_price,
+    sale_price_currency: sale_price ? (formData.get("sale_price_currency") as "ARS" | "USD") : null,
+    description: (formData.get("description") as string) || null,
+    wc_category_id: formData.get("wc_category_id") ? Number(formData.get("wc_category_id")) : null,
+  });
+
+  const image = formData.get("image") as File | null;
+  if (image && image.size > 0) {
+    await uploadArticleImage(articleId, image);
+  }
+
+  if (sell_online) {
+    await publishArticle(articleId);
+  }
+
+  revalidatePath(`/stock/${articleId}`);
+}
+
+export async function retrySyncAction(articleId: string) {
+  await publishArticle(articleId);
+  revalidatePath(`/stock/${articleId}`);
 }

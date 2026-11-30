@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { saveOnlineSaleAction, retrySyncAction } from "@/app/(app)/stock/actions";
+import { useSyncStatus } from "@/components/layout/sync-status-context";
 import type { Article, WcCategory } from "@/lib/supabase/types";
 
 const STATUS_LABEL: Record<Article["wc_sync_status"], string> = {
@@ -29,6 +30,24 @@ export function OnlineSaleSection({
   categories: WcCategory[];
 }) {
   const [pending, setPending] = useState(false);
+  const { setSyncing, setIdle, setError } = useSyncStatus();
+  const mounted = useRef(false);
+
+  // Refleja en el logo del header el resultado real del último sync (no solo
+  // "estuvo cargando"): se actualiza cuando `article` llega con datos
+  // frescos tras el revalidatePath del server action.
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    if (article.wc_sync_status === "error") {
+      setError();
+    } else {
+      setIdle();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [article.wc_sync_status, article.wc_last_synced_at]);
 
   return (
     <Card>
@@ -45,6 +64,7 @@ export function OnlineSaleSection({
               disabled={pending}
               onClick={async () => {
                 setPending(true);
+                setSyncing();
                 await retrySyncAction(article.id);
                 setPending(false);
               }}
@@ -61,6 +81,7 @@ export function OnlineSaleSection({
         <form
           action={async (formData) => {
             setPending(true);
+            if (formData.get("sell_online") === "on") setSyncing();
             await saveOnlineSaleAction(article.id, formData);
             setPending(false);
           }}

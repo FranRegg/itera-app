@@ -8,11 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableHeader, TableRow, TableHead } from "@/components/ui/table";
 import { InvoiceItemRow } from "@/components/facturas/invoice-item-row";
-import {
-  confirmInvoiceAction,
-  retryExtractionAction,
-  updateInvoiceAction,
-} from "../actions";
+import { RetryExtractionForm } from "@/components/facturas/retry-extraction-form";
+import { InvoiceSyncWatcher } from "@/components/facturas/invoice-sync-watcher";
+import { confirmInvoiceAction, updateInvoiceAction } from "../actions";
 
 export default async function FacturaDetallePage({
   params,
@@ -29,6 +27,7 @@ export default async function FacturaDetallePage({
 
   return (
     <div className="space-y-6">
+      <InvoiceSyncWatcher hasItems={hasItems} isConfirmed={isConfirmed} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Factura</h1>
         <Badge variant={isConfirmed ? "default" : "secondary"}>
@@ -42,11 +41,7 @@ export default async function FacturaDetallePage({
             <p className="text-sm text-destructive">
               No se pudieron extraer ítems de este archivo todavía.
             </p>
-            <form action={retryExtractionAction.bind(null, invoice.id)}>
-              <Button type="submit" variant="outline">
-                Reintentar extracción
-              </Button>
-            </form>
+            <RetryExtractionForm invoiceId={invoice.id} />
           </CardContent>
         </Card>
       )}

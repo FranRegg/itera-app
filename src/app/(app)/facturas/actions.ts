@@ -15,9 +15,10 @@ export async function uploadInvoiceAction(formData: FormData) {
   if (!file || file.size === 0) throw new Error("Subí un archivo");
 
   const invoice = await createDraftInvoice(file);
-  await runExtraction(invoice.id).catch(() => {
-    // El error queda implícito en que la factura sigue sin invoice_date/items;
-    // la página de revisión ofrece "Reintentar extracción".
+  await runExtraction(invoice.id).catch((err) => {
+    // La factura queda igual sin invoice_date/items y la página de revisión
+    // ofrece "Reintentar extracción"; logueamos para poder diagnosticar.
+    console.error(`[facturas] falló la extracción de ${invoice.id}:`, err);
   });
 
   revalidatePath("/facturas");

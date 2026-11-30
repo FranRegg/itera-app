@@ -23,10 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <header className="border-b bg-background">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
             <div className="flex items-center gap-6">
-              <div className="flex items-center gap-2">
-                <HeaderLogo />
-                <span className="font-semibold">ITera</span>
-              </div>
+              <HeaderLogo />
               <nav className="hidden items-center gap-4 text-sm sm:flex">
                 {NAV_ITEMS.map((item) => (
                   <Link

@@ -25,6 +25,33 @@ function sheetToRows(workbook: XLSX.WorkBook, name: string): unknown[][] {
   return XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true }).slice(1);
 }
 
+const arsFormatter = new Intl.NumberFormat("es-AR", {
+  style: "currency",
+  currency: "ARS",
+  maximumFractionDigits: 0,
+});
+
+function formatArs(value: number | null): string {
+  return value === null ? "—" : arsFormatter.format(value);
+}
+
+function NumberInput({
+  value,
+  onChange,
+}: {
+  value: number | null;
+  onChange: (value: number | null) => void;
+}) {
+  return (
+    <Input
+      type="number"
+      className="w-28"
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
+    />
+  );
+}
+
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : "Ocurrió un error inesperado.";
 }
@@ -225,6 +252,17 @@ function TrabajosReviewStep({
   const updateRow = (i: number, patch: Partial<TrabajoRow>) =>
     setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
 
+  // Total = Insumos + Mano de obra. Solo se recalcula cuando se edita uno de
+  // los dos; si no, queda el Total que venía en el Excel.
+  const updateCost = (i: number, patch: Pick<Partial<TrabajoRow>, "insumos" | "manoDeObra">) =>
+    setRows((prev) =>
+      prev.map((r, idx) => {
+        if (idx !== i) return r;
+        const next = { ...r, ...patch };
+        return { ...next, total: (next.insumos ?? 0) + (next.manoDeObra ?? 0) };
+      })
+    );
+
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Revisar Trabajos ({rows.length} filas)</h1>
@@ -238,7 +276,11 @@ function TrabajosReviewStep({
                 <TableHead>Trabajo</TableHead>
                 <TableHead>Ciudad</TableHead>
                 <TableHead>Cliente</TableHead>
-                <TableHead>Total</TableHead>
+                <TableHead>Dólar compra</TableHead>
+                <TableHead>Dólar venta</TableHead>
+                <TableHead>Insumos</TableHead>
+                <TableHead>Mano de obra</TableHead>
+                <TableHead className="text-right">Total</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -258,7 +300,30 @@ function TrabajosReviewStep({
                       onChange={(e) => updateRow(i, { clientName: e.target.value || null })}
                     />
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{row.total}</TableCell>
+                  <TableCell>
+                    <NumberInput
+                      value={row.dolarCompra}
+                      onChange={(v) => updateRow(i, { dolarCompra: v })}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <NumberInput
+                      value={row.dolarVenta}
+                      onChange={(v) => updateRow(i, { dolarVenta: v })}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <NumberInput value={row.insumos} onChange={(v) => updateCost(i, { insumos: v })} />
+                  </TableCell>
+                  <TableCell>
+                    <NumberInput
+                      value={row.manoDeObra}
+                      onChange={(v) => updateCost(i, { manoDeObra: v })}
+                    />
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-sm font-medium">
+                    {formatArs(row.total)}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -68,6 +68,7 @@ export type StockMovement = {
   invoice_id: string | null;
   job_id: string | null;
   note: string | null;
+  import_hash: string | null;
   created_by: string | null;
   created_at: string;
 };
@@ -129,4 +130,35 @@ export type InvoiceItem = {
   unit_price: number;
   match_status: InvoiceItemMatchStatus;
   created_at: string;
+};
+
+export type JobStatus = "pending" | "in_progress" | "done" | "delivered" | "cancelled";
+
+export type Job = {
+  id: string;
+  job_date: string;
+  client_name: string | null;
+  client_phone: string | null;
+  device_type: string | null;
+  device_model: string | null;
+  imei: string | null;
+  description: string | null;
+  deposit_amount: number;
+  deposit_currency: Currency | null;
+  labor_price: number;
+  total_charged: number;
+  currency: Currency;
+  exchange_rate: number;
+  account_id: string | null;
+  status: JobStatus;
+  warranty_until: string | null;
+  import_hash: string | null;
+  city: string | null;
+  notes: string | null;
+  dolar_compra_rate: number | null;
+  dolar_venta_rate: number | null;
+  historical_materials_cost: number | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
 };

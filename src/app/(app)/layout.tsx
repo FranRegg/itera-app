@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { href: "/trabajos", label: "Trabajos" },
   { href: "/finanzas", label: "Finanzas" },
   { href: "/recomendaciones", label: "Recomendaciones" },
+  { href: "/importar-excel", label: "Importar Excel" },
 ];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {

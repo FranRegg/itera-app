@@ -1,5 +1,149 @@
-import { ComingSoon } from "@/components/coming-soon";
+import { listJobCities, listJobs } from "@/lib/services/jobs";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
-export default function TrabajosPage() {
-  return <ComingSoon title="Trabajos y reparaciones" phase="Fase 3" />;
+const ars = new Intl.NumberFormat("es-AR", {
+  style: "currency",
+  currency: "ARS",
+  maximumFractionDigits: 0,
+});
+
+function money(value: number | null): string {
+  return value === null ? "—" : ars.format(value);
+}
+
+function dollar(value: number | null): string {
+  return value === null ? "—" : `$${value.toLocaleString("es-AR")}`;
+}
+
+function formatDate(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+export default async function TrabajosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; ciudad?: string }>;
+}) {
+  const { q, ciudad } = await searchParams;
+  const [jobs, cities] = await Promise.all([
+    listJobs({ search: q, city: ciudad || undefined }),
+    listJobCities(),
+  ]);
+
+  const totalCharged = jobs.reduce((sum, j) => sum + Number(j.total_charged), 0);
+  const totalLabor = jobs.reduce((sum, j) => sum + Number(j.labor_price), 0);
+  const filtered = Boolean(q || ciudad);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Trabajos</h1>
+        <p className="text-sm text-muted-foreground">
+          {jobs.length} trabajos{filtered && " (filtrados)"} · Total cobrado {money(totalCharged)}
+          {" · "}Mano de obra {money(totalLabor)}
+        </p>
+      </div>
+
+      <Card>
+        <CardContent className="pt-6">
+          <form className="flex flex-wrap gap-3" method="get">
+            <input
+              name="q"
+              placeholder="Buscar por trabajo, cliente u observación..."
+              defaultValue={q}
+              className="h-9 w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <select
+              name="ciudad"
+              defaultValue={ciudad ?? ""}
+              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="">Todas las ciudades</option>
+              {cities.map((city) => (
+                <option key={city} value={city}>
+                  {city}
+                </option>
+              ))}
+            </select>
+            <Button type="submit" variant="secondary" size="sm">
+              Filtrar
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Fecha</TableHead>
+                <TableHead>Trabajo</TableHead>
+                <TableHead>Cliente</TableHead>
+                <TableHead>Ciudad</TableHead>
+                <TableHead className="text-right">Dólar compra</TableHead>
+                <TableHead className="text-right">Dólar venta</TableHead>
+                <TableHead className="text-right">Insumos</TableHead>
+                <TableHead className="text-right">Mano de obra</TableHead>
+                <TableHead className="text-right">Total</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {jobs.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
+                    {filtered
+                      ? "No hay trabajos que coincidan con el filtro."
+                      : "Todavía no hay trabajos. Podés importarlos desde Importar Excel."}
+                  </TableCell>
+                </TableRow>
+              )}
+              {jobs.map((job) => (
+                <TableRow key={job.id}>
+                  <TableCell className="whitespace-nowrap text-sm">
+                    {formatDate(job.job_date)}
+                  </TableCell>
+                  <TableCell className="max-w-md">
+                    <div className="font-medium">{job.description ?? "—"}</div>
+                    {job.notes && (
+                      <div className="text-xs whitespace-normal text-muted-foreground">
+                        {job.notes}
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell>{job.client_name ?? "—"}</TableCell>
+                  <TableCell className="text-muted-foreground">{job.city ?? "—"}</TableCell>
+                  <TableCell className="text-right text-muted-foreground">
+                    {dollar(job.dolar_compra_rate)}
+                  </TableCell>
+                  <TableCell className="text-right text-muted-foreground">
+                    {dollar(job.dolar_venta_rate)}
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
+                    {money(job.historical_materials_cost)}
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
+                    {money(job.labor_price)}
+                  </TableCell>
+                  <TableCell className="text-right font-medium whitespace-nowrap">
+                    {money(job.total_charged)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }

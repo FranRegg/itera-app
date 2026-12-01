@@ -16,6 +16,12 @@ function toNullableNumber(cell: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** Una cotización de dólar en 0 en el Excel significa "sin dato", no un dólar a $0. */
+function toExchangeRate(cell: unknown): number | null {
+  const n = toNullableNumber(cell);
+  return n === 0 ? null : n;
+}
+
 function isRowEmpty(row: unknown[]): boolean {
   return row.every((cell) => cell === "" || cell === null || cell === undefined);
 }
@@ -29,8 +35,8 @@ export function parseTrabajosSheet(rows: unknown[][]): TrabajoImportRow[] {
       description: toText(row[1]),
       observations: toText(row[2]),
       city: toText(row[3]),
-      dolarCompra: toNullableNumber(row[4]),
-      dolarVenta: toNullableNumber(row[5]),
+      dolarCompra: toExchangeRate(row[4]),
+      dolarVenta: toExchangeRate(row[5]),
       insumos: toNullableNumber(row[6]),
       manoDeObra: toNullableNumber(row[7]),
       total: toNullableNumber(row[8]),

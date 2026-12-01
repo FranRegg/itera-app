@@ -20,6 +20,13 @@ describe("parseTrabajosSheet", () => {
     expect(row.dolarVenta).toBe(1320);
   });
 
+  it("asigna un import_hash distinto a dos trabajos idénticos", () => {
+    const fila = [fecha, "Limpieza notebook", "", "Baradero", "", "", 0, 35000, 35000];
+    const [a, b] = parseTrabajosSheet([fila, fila]);
+    expect(a.importHash).toMatch(/^job:/);
+    expect(a.importHash).not.toBe(b.importHash);
+  });
+
   it("insumos y mano de obra en 0 siguen siendo 0 (son montos reales)", () => {
     const [row] = parseTrabajosSheet([[fecha, "Cargador 20W", "", "Victoria", "", "", 0, 0, 0]]);
     expect(row.insumos).toBe(0);

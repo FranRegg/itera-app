@@ -9,15 +9,31 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { parseStockSheet } from "@/lib/import/parse-stock-sheet";
 import { parseTrabajosSheet } from "@/lib/import/parse-trabajos-sheet";
 import type { StockImportRow, TrabajoImportRow } from "@/lib/import/types";
+import { Badge } from "@/components/ui/badge";
 import {
   confirmStockImportAction,
   confirmTrabajosImportAction,
+  findAlreadyImportedAction,
   suggestClientNamesAction,
 } from "./actions";
 
 type Step = "upload" | "review-stock" | "review-trabajos" | "done";
-type StockRow = StockImportRow & { markedSold: boolean };
-type TrabajoRow = TrabajoImportRow & { clientName: string | null };
+type StockRow = StockImportRow & { markedSold: boolean; alreadyImported: boolean };
+type TrabajoRow = TrabajoImportRow & { clientName: string | null; alreadyImported: boolean };
+
+function countLabel(rows: { alreadyImported: boolean }[]): string {
+  const old = rows.filter((r) => r.alreadyImported).length;
+  const fresh = rows.length - old;
+  return old === 0 ? `${fresh} filas` : `${fresh} nuevas · ${old} ya importadas`;
+}
+
+function AlreadyImportedBadge() {
+  return (
+    <Badge variant="secondary" className="whitespace-nowrap">
+      Ya importado
+    </Badge>
+  );
+}
 
 function sheetToRows(workbook: XLSX.WorkBook, name: string): unknown[][] {
   const sheet = workbook.Sheets[name];
@@ -38,15 +54,18 @@ function formatArs(value: number | null): string {
 function NumberInput({
   value,
   onChange,
+  disabled,
 }: {
   value: number | null;
   onChange: (value: number | null) => void;
+  disabled?: boolean;
 }) {
   return (
     <Input
       type="number"
       className="w-28"
       value={value ?? ""}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
     />
   );
@@ -62,7 +81,12 @@ export default function ImportarExcelPage() {
   const [trabajoRows, setTrabajoRows] = useState<TrabajoRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [summary, setSummary] = useState<{ stock: number; trabajos: number } | null>(null);
+  const [summary, setSummary] = useState<{
+    stock: number;
+    trabajos: number;
+    skippedStock: number;
+    skippedTrabajos: number;
+  } | null>(null);
 
   async function handleFile(file: File) {
     setLoading(true);
@@ -74,17 +98,47 @@ export default function ImportarExcelPage() {
       const parsedStock = parseStockSheet(sheetToRows(workbook, "Stock"));
       const parsedTrabajos = parseTrabajosSheet(sheetToRows(workbook, "Trabajos"));
 
-      // Si Gemini falla no bloqueamos la importación: el cliente se carga a mano.
-      let suggestions: (string | null)[] = [];
+      let imported: { stock: string[]; jobs: string[] };
       try {
-        suggestions = await suggestClientNamesAction(parsedTrabajos.map((r) => r.description));
+        imported = await findAlreadyImportedAction({
+          stock: parsedStock.map((r) => r.importHash),
+          jobs: parsedTrabajos.map((r) => r.importHash),
+        });
+      } catch (err) {
+        console.error("[importar-excel] falló el chequeo de duplicados:", err);
+        throw new Error(
+          "No se pudo verificar qué filas ya estaban importadas. ¿Está aplicada la migración 0005 en Supabase?"
+        );
+      }
+      const importedStock = new Set(imported.stock);
+      const importedJobs = new Set(imported.jobs);
+      const newTrabajos = parsedTrabajos.filter((r) => !importedJobs.has(r.importHash));
+
+      // Gemini solo para los trabajos nuevos. Si falla no bloqueamos la
+      // importación: el cliente se carga a mano.
+      const clientByHash = new Map<string, string | null>();
+      try {
+        const suggestions = await suggestClientNamesAction(newTrabajos.map((r) => r.description));
+        newTrabajos.forEach((r, i) => clientByHash.set(r.importHash, suggestions[i] ?? null));
       } catch (err) {
         console.error("[importar-excel] falló la sugerencia de clientes:", err);
         setError("No se pudieron sugerir nombres de cliente con IA; completalos a mano si querés.");
       }
 
-      setStockRows(parsedStock.map((r) => ({ ...r, markedSold: r.suggestedSold })));
-      setTrabajoRows(parsedTrabajos.map((r, i) => ({ ...r, clientName: suggestions[i] ?? null })));
+      setStockRows(
+        parsedStock.map((r) => ({
+          ...r,
+          markedSold: r.suggestedSold,
+          alreadyImported: importedStock.has(r.importHash),
+        }))
+      );
+      setTrabajoRows(
+        parsedTrabajos.map((r) => ({
+          ...r,
+          clientName: clientByHash.get(r.importHash) ?? null,
+          alreadyImported: importedJobs.has(r.importHash),
+        }))
+      );
       setStep("review-stock");
     } catch (err) {
       setError(errorMessage(err));
@@ -97,9 +151,16 @@ export default function ImportarExcelPage() {
     setLoading(true);
     setError(null);
     try {
-      const stockResult = await confirmStockImportAction(stockRows);
-      const trabajosResult = await confirmTrabajosImportAction(trabajoRows);
-      setSummary({ stock: stockResult.created, trabajos: trabajosResult.inserted });
+      const newStock = stockRows.filter((r) => !r.alreadyImported);
+      const newTrabajos = trabajoRows.filter((r) => !r.alreadyImported);
+      const stockResult = await confirmStockImportAction(newStock);
+      const trabajosResult = await confirmTrabajosImportAction(newTrabajos);
+      setSummary({
+        stock: stockResult.created,
+        trabajos: trabajosResult.inserted,
+        skippedStock: stockRows.length - newStock.length + stockResult.skipped,
+        skippedTrabajos: trabajoRows.length - trabajosResult.inserted,
+      });
       setStep("done");
     } catch (err) {
       setError(errorMessage(err));
@@ -152,7 +213,7 @@ export default function ImportarExcelPage() {
 
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">Revisar Stock ({stockRows.length} filas)</h1>
+        <h1 className="text-2xl font-semibold">Revisar Stock ({countLabel(stockRows)})</h1>
         {errorBanner}
         <Card>
           <CardContent className="p-0">
@@ -168,18 +229,23 @@ export default function ImportarExcelPage() {
               </TableHeader>
               <TableBody>
                 {stockRows.map((row, i) => (
-                  <TableRow key={i}>
+                  <TableRow key={i} className={row.alreadyImported ? "opacity-50" : undefined}>
                     <TableCell>
-                      <Input
-                        value={row.detail}
-                        onChange={(e) => updateStock(i, { detail: e.target.value })}
-                      />
+                      <div className="flex items-center gap-2">
+                        <Input
+                          value={row.detail}
+                          disabled={row.alreadyImported}
+                          onChange={(e) => updateStock(i, { detail: e.target.value })}
+                        />
+                        {row.alreadyImported && <AlreadyImportedBadge />}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <Input
                         type="number"
                         className="w-20"
                         value={row.quantity}
+                        disabled={row.alreadyImported}
                         onChange={(e) => updateStock(i, { quantity: Number(e.target.value) })}
                       />
                     </TableCell>
@@ -195,6 +261,7 @@ export default function ImportarExcelPage() {
                       <input
                         type="checkbox"
                         checked={row.markedSold}
+                        disabled={row.alreadyImported}
                         onChange={(e) => updateStock(i, { markedSold: e.target.checked })}
                       />
                     </TableCell>
@@ -229,6 +296,12 @@ export default function ImportarExcelPage() {
         <p className="text-sm text-muted-foreground">
           {summary?.stock} artículos creados en Stock, {summary?.trabajos} trabajos cargados.
         </p>
+        {summary && (summary.skippedStock > 0 || summary.skippedTrabajos > 0) && (
+          <p className="text-sm text-muted-foreground">
+            Salteadas por estar ya importadas: {summary.skippedStock} de Stock,{" "}
+            {summary.skippedTrabajos} de Trabajos.
+          </p>
+        )}
       </CardContent>
     </Card>
   );
@@ -265,7 +338,7 @@ function TrabajosReviewStep({
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Revisar Trabajos ({rows.length} filas)</h1>
+      <h1 className="text-2xl font-semibold">Revisar Trabajos ({countLabel(rows)})</h1>
       {errorBanner}
       <Card>
         <CardContent className="p-0">
@@ -285,39 +358,48 @@ function TrabajosReviewStep({
             </TableHeader>
             <TableBody>
               {rows.map((row, i) => (
-                <TableRow key={i}>
+                <TableRow key={i} className={row.alreadyImported ? "opacity-50" : undefined}>
                   <TableCell className="text-xs">{row.jobDate}</TableCell>
                   <TableCell>
-                    <Input
-                      value={row.description}
-                      onChange={(e) => updateRow(i, { description: e.target.value })}
-                    />
+                    <div className="flex items-center gap-2">
+                      <Input
+                        value={row.description}
+                        disabled={row.alreadyImported}
+                        onChange={(e) => updateRow(i, { description: e.target.value })}
+                      />
+                      {row.alreadyImported && <AlreadyImportedBadge />}
+                    </div>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">{row.city}</TableCell>
                   <TableCell>
                     <Input
                       value={row.clientName ?? ""}
+                      disabled={row.alreadyImported}
                       onChange={(e) => updateRow(i, { clientName: e.target.value || null })}
                     />
                   </TableCell>
                   <TableCell>
                     <NumberInput
                       value={row.dolarCompra}
+                      disabled={row.alreadyImported}
                       onChange={(v) => updateRow(i, { dolarCompra: v })}
                     />
                   </TableCell>
                   <TableCell>
                     <NumberInput
                       value={row.dolarVenta}
+                      disabled={row.alreadyImported}
                       onChange={(v) => updateRow(i, { dolarVenta: v })}
                     />
                   </TableCell>
                   <TableCell>
-                    <NumberInput value={row.insumos} onChange={(v) => updateCost(i, { insumos: v })} />
+                    <NumberInput value={row.insumos}
+                      disabled={row.alreadyImported} onChange={(v) => updateCost(i, { insumos: v })} />
                   </TableCell>
                   <TableCell>
                     <NumberInput
                       value={row.manoDeObra}
+                      disabled={row.alreadyImported}
                       onChange={(v) => updateCost(i, { manoDeObra: v })}
                     />
                   </TableCell>

@@ -5,9 +5,14 @@ import { extractClientNames } from "@/lib/ai/gemini/extract-client-names";
 import {
   confirmStockImport,
   confirmTrabajosImport,
+  findAlreadyImported,
   type ConfirmedStockRow,
   type ConfirmedTrabajoRow,
 } from "@/lib/import/commit-import";
+
+export async function findAlreadyImportedAction(input: { stock: string[]; jobs: string[] }) {
+  return findAlreadyImported(input);
+}
 
 export async function suggestClientNamesAction(descriptions: string[]): Promise<(string | null)[]> {
   if (descriptions.length === 0) return [];

@@ -1,3 +1,4 @@
+import { withImportHashes } from "./import-hash";
 import { parsePrice } from "./parse-price";
 import type { StockImportRow } from "./types";
 
@@ -22,7 +23,7 @@ function isRowEmpty(row: unknown[]): boolean {
 
 /** Recibe las filas crudas de la hoja (sin el encabezado) y las normaliza. */
 export function parseStockSheet(rows: unknown[][]): StockImportRow[] {
-  return rows
+  const parsed = rows
     .filter((row) => !isRowEmpty(row))
     .map((row) => {
       const observations = toText(row[2]);
@@ -36,4 +37,12 @@ export function parseStockSheet(rows: unknown[][]): StockImportRow[] {
         suggestedSold: /vendi/i.test(observations),
       };
     });
+
+  const hashes = withImportHashes(
+    "stock",
+    parsed.map((r) =>
+      [r.purchaseDate, r.detail, r.quantity, r.purchasePrice?.currency, r.purchasePrice?.amount].join("|")
+    )
+  );
+  return parsed.map((r, i) => ({ ...r, importHash: hashes[i] }));
 }

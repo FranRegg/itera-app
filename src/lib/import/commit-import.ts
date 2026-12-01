@@ -5,20 +5,69 @@ import { updateOnlineSaleSettings } from "@/lib/services/online-sale";
 import { findBestArticleMatch } from "@/lib/services/invoice-matching";
 import type { StockImportRow, TrabajoImportRow } from "./types";
 
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+// Con ~150 hashes por solapa, el filtro `in` va en tandas para no armar URLs
+// enormes contra la API de Supabase.
+const HASH_CHUNK = 50;
+
+async function findExistingHashes(
+  supabase: Supabase,
+  table: "stock_movements" | "jobs",
+  hashes: string[]
+): Promise<Set<string>> {
+  const existing = new Set<string>();
+  for (let i = 0; i < hashes.length; i += HASH_CHUNK) {
+    const chunk = hashes.slice(i, i + HASH_CHUNK);
+    const { data, error } = await supabase.from(table).select("import_hash").in("import_hash", chunk);
+    if (error) throw error;
+    for (const row of data ?? []) if (row.import_hash) existing.add(row.import_hash);
+  }
+  return existing;
+}
+
+/** Hashes de las filas del Excel que ya fueron importadas en una corrida anterior. */
+export async function findAlreadyImported(input: {
+  stock: string[];
+  jobs: string[];
+}): Promise<{ stock: string[]; jobs: string[] }> {
+  const supabase = await createClient();
+  const [stock, jobs] = await Promise.all([
+    findExistingHashes(supabase, "stock_movements", input.stock),
+    findExistingHashes(supabase, "jobs", input.jobs),
+  ]);
+  return { stock: [...stock], jobs: [...jobs] };
+}
+
 export type ConfirmedStockRow = StockImportRow & { markedSold: boolean };
 
 /**
  * Crea/reusa artículos y sus stock_movements para cada fila de Stock.
  * El matching es solo contra artículos creados DENTRO de esta misma
  * importación (no contra el catálogo preexistente).
+ *
+ * Las filas ya importadas (mismo import_hash) se saltean, así correr el
+ * importador dos veces no duplica artículos ni stock.
  */
-export async function confirmStockImport(rows: ConfirmedStockRow[]): Promise<{ created: number }> {
+export async function confirmStockImport(
+  rows: ConfirmedStockRow[]
+): Promise<{ created: number; skipped: number }> {
   const supabase = await createClient();
+  const alreadyImported = await findExistingHashes(
+    supabase,
+    "stock_movements",
+    rows.map((r) => r.importHash)
+  );
   const createdSoFar: { id: string; name: string }[] = [];
   let created = 0;
+  let skipped = 0;
 
   for (const row of rows) {
     if (!row.detail) continue;
+    if (alreadyImported.has(row.importHash)) {
+      skipped += 1;
+      continue;
+    }
 
     let articleId = findBestArticleMatch(row.detail, createdSoFar);
     if (!articleId) {
@@ -28,21 +77,23 @@ export async function confirmStockImport(rows: ConfirmedStockRow[]): Promise<{ c
       created += 1;
     }
 
-    if (row.purchasePrice) {
-      const { amount, currency } = row.purchasePrice;
-      const { error } = await supabase.from("stock_movements").insert({
-        article_id: articleId,
-        type: "purchase",
-        quantity_delta: row.quantity,
-        unit_price: amount,
-        currency,
-        exchange_rate: null,
-        unit_price_usd: currency === "USD" ? amount : null,
-        movement_date: row.purchaseDate,
-        note: "Importado desde ITera.xlsx",
-      });
-      if (error) throw error;
-    }
+    // El ingreso de stock se registra siempre (lleva el import_hash). Sin precio
+    // de compra va como ajuste, para que la cantidad entre igual y no se pise
+    // el último costo del artículo con un valor vacío.
+    const price = row.purchasePrice;
+    const { error: entryError } = await supabase.from("stock_movements").insert({
+      article_id: articleId,
+      type: price ? "purchase" : "adjustment",
+      quantity_delta: row.quantity,
+      unit_price: price?.amount ?? null,
+      currency: price?.currency ?? null,
+      exchange_rate: null,
+      unit_price_usd: price?.currency === "USD" ? price.amount : null,
+      movement_date: row.purchaseDate,
+      note: price ? "Importado desde ITera.xlsx" : "Importado desde ITera.xlsx (sin precio de compra)",
+      import_hash: row.importHash,
+    });
+    if (entryError) throw entryError;
 
     if (row.markedSold) {
       const { error } = await supabase.from("stock_movements").insert({
@@ -66,20 +117,16 @@ export async function confirmStockImport(rows: ConfirmedStockRow[]): Promise<{ c
     }
   }
 
-  return { created };
+  return { created, skipped };
 }
 
 export type ConfirmedTrabajoRow = TrabajoImportRow & { clientName: string | null };
 
-function buildImportHash(row: ConfirmedTrabajoRow): string {
-  return `${row.jobDate}|${row.description.slice(0, 80)}|${row.total ?? 0}`;
-}
-
 /**
- * Inserta un job por fila, con import_hash determinístico (fecha +
- * descripción + total) para que correr el importador dos veces por error
- * no duplique: se usa upsert con ignoreDuplicates sobre ese constraint
- * unique, que ya existe desde Fase 1.
+ * Inserta un job por fila. El import_hash sale de los datos ORIGINALES del
+ * Excel (no de lo editado en la revisión), así correr el importador dos veces
+ * no duplica aunque se haya corregido una descripción: el upsert con
+ * ignoreDuplicates se apoya en el unique de jobs.import_hash.
  */
 export async function confirmTrabajosImport(
   rows: ConfirmedTrabajoRow[]
@@ -101,8 +148,9 @@ export async function confirmTrabajosImport(
       dolar_compra_rate: row.dolarCompra,
       dolar_venta_rate: row.dolarVenta,
       status: "delivered" as const,
-      import_hash: buildImportHash(row),
+      import_hash: row.importHash,
     }));
+  if (payload.length === 0) return { inserted: 0 };
 
   const { error, count } = await supabase
     .from("jobs")

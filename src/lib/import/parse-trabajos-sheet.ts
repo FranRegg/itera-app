@@ -1,3 +1,4 @@
+import { withImportHashes } from "./import-hash";
 import type { TrabajoImportRow } from "./types";
 
 function toDateString(cell: unknown): string {
@@ -28,7 +29,7 @@ function isRowEmpty(row: unknown[]): boolean {
 
 /** Recibe las filas crudas de la hoja (sin el encabezado) y las normaliza. */
 export function parseTrabajosSheet(rows: unknown[][]): TrabajoImportRow[] {
-  return rows
+  const parsed = rows
     .filter((row) => !isRowEmpty(row))
     .map((row) => ({
       jobDate: toDateString(row[0]),
@@ -42,4 +43,10 @@ export function parseTrabajosSheet(rows: unknown[][]): TrabajoImportRow[] {
       total: toNullableNumber(row[8]),
       suggestedClientName: null, // se completa con extractClientNames (Task 5 del plan)
     }));
+
+  const hashes = withImportHashes(
+    "job",
+    parsed.map((r) => [r.jobDate, r.description, r.total ?? 0].join("|"))
+  );
+  return parsed.map((r, i) => ({ ...r, importHash: hashes[i] }));
 }

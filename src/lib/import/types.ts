@@ -8,6 +8,8 @@ export type StockImportRow = {
   purchasePrice: ParsedPrice;
   salePrice: ParsedPrice;
   suggestedSold: boolean;
+  /** Huella de la fila original del Excel, para no importarla dos veces. */
+  importHash: string;
 };
 
 export type TrabajoImportRow = {
@@ -21,4 +23,6 @@ export type TrabajoImportRow = {
   manoDeObra: number | null;
   total: number | null;
   suggestedClientName: string | null;
+  /** Huella de la fila original del Excel, para no importarla dos veces. */
+  importHash: string;
 };

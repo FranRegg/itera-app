@@ -1,10 +1,6 @@
+import { parseExcelDate } from "./excel-date";
 import { withImportHashes } from "./import-hash";
 import type { TrabajoImportRow } from "./types";
-
-function toDateString(cell: unknown): string {
-  if (cell instanceof Date) return cell.toISOString().slice(0, 10);
-  return new Date().toISOString().slice(0, 10);
-}
 
 function toText(cell: unknown): string {
   if (cell === null || cell === undefined) return "";
@@ -24,29 +20,37 @@ function toExchangeRate(cell: unknown): number | null {
 }
 
 function isRowEmpty(row: unknown[]): boolean {
-  return row.every((cell) => cell === "" || cell === null || cell === undefined);
+  return row.every(
+    (cell) => cell === "" || cell === null || cell === undefined,
+  );
 }
 
 /** Recibe las filas crudas de la hoja (sin el encabezado) y las normaliza. */
 export function parseTrabajosSheet(rows: unknown[][]): TrabajoImportRow[] {
-  const parsed = rows
-    .filter((row) => !isRowEmpty(row))
-    .map((row) => ({
-      jobDate: toDateString(row[0]),
-      description: toText(row[1]),
-      observations: toText(row[2]),
-      city: toText(row[3]),
-      dolarCompra: toExchangeRate(row[4]),
-      dolarVenta: toExchangeRate(row[5]),
-      insumos: toNullableNumber(row[6]),
-      manoDeObra: toNullableNumber(row[7]),
-      total: toNullableNumber(row[8]),
-      suggestedClientName: null, // se completa con extractClientNames (Task 5 del plan)
-    }));
+  const nonEmpty = rows.filter((row) => !isRowEmpty(row));
+  const parsed = nonEmpty.map((row) => ({
+    jobDate: parseExcelDate(row[0]),
+    description: toText(row[1]),
+    observations: toText(row[2]),
+    city: toText(row[3]),
+    dolarCompra: toExchangeRate(row[4]),
+    dolarVenta: toExchangeRate(row[5]),
+    insumos: toNullableNumber(row[6]),
+    manoDeObra: toNullableNumber(row[7]),
+    total: toNullableNumber(row[8]),
+    suggestedClientName: null, // se completa con extractClientNames (Task 5 del plan)
+  }));
 
   const hashes = withImportHashes(
     "job",
-    parsed.map((r) => [r.jobDate, r.description, r.total ?? 0].join("|"))
+    // Con fecha inválida se usa el texto crudo, así el hash no cambia al corregirla en la revisión.
+    parsed.map((r, i) =>
+      [
+        r.jobDate ?? `raw:${toText(nonEmpty[i][0])}`,
+        r.description,
+        r.total ?? 0,
+      ].join("|"),
+    ),
   );
   return parsed.map((r, i) => ({ ...r, importHash: hashes[i] }));
 }

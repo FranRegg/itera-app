@@ -71,6 +71,39 @@ function NumberInput({
   );
 }
 
+function DateInput({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string | null;
+  onChange: (value: string | null) => void;
+  disabled?: boolean;
+}) {
+  const invalid = !value && !disabled;
+  return (
+    <Input
+      type="date"
+      className={invalid ? "w-36 border-destructive bg-destructive/10" : "w-36"}
+      aria-invalid={invalid}
+      value={value ?? ""}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value || null)}
+    />
+  );
+}
+
+function MissingDatesWarning({ labels }: { labels: string[] }) {
+  if (labels.length === 0) return null;
+  return (
+    <p className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+      {labels.length === 1 ? "Hay 1 fila" : `Hay ${labels.length} filas`} con una fecha inválida en el
+      Excel (marcadas en rojo): {labels.slice(0, 5).join(", ")}
+      {labels.length > 5 && "…"}. Cargá la fecha correcta para poder confirmar.
+    </p>
+  );
+}
+
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : "Ocurrió un error inesperado.";
 }
@@ -169,6 +202,15 @@ export default function ImportarExcelPage() {
     }
   }
 
+  const missingDates = [
+    ...stockRows
+      .filter((r) => !r.alreadyImported && r.detail && !r.purchaseDate)
+      .map((r) => `Stock: ${r.detail}`),
+    ...trabajoRows
+      .filter((r) => !r.alreadyImported && r.description && !r.jobDate)
+      .map((r) => `Trabajos: ${r.description}`),
+  ];
+
   const errorBanner = error && (
     <p className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
       {error}
@@ -215,11 +257,13 @@ export default function ImportarExcelPage() {
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold">Revisar Stock ({countLabel(stockRows)})</h1>
         {errorBanner}
+        <MissingDatesWarning labels={missingDates} />
         <Card>
           <CardContent className="p-0">
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead>Fecha</TableHead>
                   <TableHead>Detalle</TableHead>
                   <TableHead>Cant.</TableHead>
                   <TableHead>Compra</TableHead>
@@ -230,6 +274,13 @@ export default function ImportarExcelPage() {
               <TableBody>
                 {stockRows.map((row, i) => (
                   <TableRow key={i} className={row.alreadyImported ? "opacity-50" : undefined}>
+                    <TableCell>
+                      <DateInput
+                        value={row.purchaseDate}
+                        disabled={row.alreadyImported}
+                        onChange={(v) => updateStock(i, { purchaseDate: v })}
+                      />
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <Input
@@ -283,6 +334,7 @@ export default function ImportarExcelPage() {
         setRows={setTrabajoRows}
         loading={loading}
         errorBanner={errorBanner}
+        missingDates={missingDates}
         onBack={() => setStep("review-stock")}
         onConfirm={handleConfirm}
       />
@@ -312,6 +364,7 @@ function TrabajosReviewStep({
   setRows,
   loading,
   errorBanner,
+  missingDates,
   onBack,
   onConfirm,
 }: {
@@ -319,6 +372,7 @@ function TrabajosReviewStep({
   setRows: React.Dispatch<React.SetStateAction<TrabajoRow[]>>;
   loading: boolean;
   errorBanner: React.ReactNode;
+  missingDates: string[];
   onBack: () => void;
   onConfirm: () => void;
 }) {
@@ -340,6 +394,7 @@ function TrabajosReviewStep({
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Revisar Trabajos ({countLabel(rows)})</h1>
       {errorBanner}
+      <MissingDatesWarning labels={missingDates} />
       <Card>
         <CardContent className="p-0">
           <Table>
@@ -359,7 +414,13 @@ function TrabajosReviewStep({
             <TableBody>
               {rows.map((row, i) => (
                 <TableRow key={i} className={row.alreadyImported ? "opacity-50" : undefined}>
-                  <TableCell className="text-xs">{row.jobDate}</TableCell>
+                  <TableCell>
+                    <DateInput
+                      value={row.jobDate}
+                      disabled={row.alreadyImported}
+                      onChange={(v) => updateRow(i, { jobDate: v })}
+                    />
+                  </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Input
@@ -416,7 +477,7 @@ function TrabajosReviewStep({
         <Button variant="outline" onClick={onBack} disabled={loading}>
           Volver a Stock
         </Button>
-        <Button onClick={onConfirm} disabled={loading} size="lg">
+        <Button onClick={onConfirm} disabled={loading || missingDates.length > 0} size="lg">
           {loading ? "Importando..." : "Confirmar e importar todo"}
         </Button>
       </div>

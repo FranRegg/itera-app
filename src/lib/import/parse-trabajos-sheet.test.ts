@@ -20,6 +20,19 @@ describe("parseTrabajosSheet", () => {
     expect(row.dolarVenta).toBe(1320);
   });
 
+  it("una fecha inválida queda vacía (no se reemplaza por hoy) y el hash es estable", () => {
+    const fila = ["23/20/2026", "Cambio bateria iphone 14 Pro", "", "Rosario", "", "", 0, 0, 0];
+    const [a] = parseTrabajosSheet([fila]);
+    const [b] = parseTrabajosSheet([fila]);
+    expect(a.jobDate).toBeNull();
+    expect(a.importHash).toBe(b.importHash);
+  });
+
+  it("lee fechas escritas como texto dd/mm/aaaa", () => {
+    const [row] = parseTrabajosSheet([["20/11/2026", "Cambio bateria", "", "", "", "", 0, 0, 0]]);
+    expect(row.jobDate).toBe("2026-11-20");
+  });
+
   it("asigna un import_hash distinto a dos trabajos idénticos", () => {
     const fila = [fecha, "Limpieza notebook", "", "Baradero", "", "", 0, 35000, 35000];
     const [a, b] = parseTrabajosSheet([fila, fila]);

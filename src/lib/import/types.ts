@@ -1,7 +1,7 @@
 import type { ParsedPrice } from "./parse-price";
 
 export type StockImportRow = {
-  purchaseDate: string; // YYYY-MM-DD
+  purchaseDate: string | null; // YYYY-MM-DD; null si la celda del Excel no es una fecha válida
   detail: string;
   observations: string;
   quantity: number;
@@ -13,7 +13,7 @@ export type StockImportRow = {
 };
 
 export type TrabajoImportRow = {
-  jobDate: string; // YYYY-MM-DD
+  jobDate: string | null; // YYYY-MM-DD; null si la celda del Excel no es una fecha válida
   description: string;
   observations: string;
   city: string;

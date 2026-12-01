@@ -41,6 +41,13 @@ export async function findAlreadyImported(input: {
 
 export type ConfirmedStockRow = StockImportRow & { markedSold: boolean };
 
+function assertDates(rows: { date: string | null; label: string }[]) {
+  const missing = rows.filter((r) => !r.date).map((r) => r.label);
+  if (missing.length > 0) {
+    throw new Error(`Faltan fechas válidas en: ${missing.slice(0, 5).join(", ")}`);
+  }
+}
+
 /**
  * Crea/reusa artículos y sus stock_movements para cada fila de Stock.
  * El matching es solo contra artículos creados DENTRO de esta misma
@@ -52,6 +59,7 @@ export type ConfirmedStockRow = StockImportRow & { markedSold: boolean };
 export async function confirmStockImport(
   rows: ConfirmedStockRow[]
 ): Promise<{ created: number; skipped: number }> {
+  assertDates(rows.filter((r) => r.detail).map((r) => ({ date: r.purchaseDate, label: r.detail })));
   const supabase = await createClient();
   const alreadyImported = await findExistingHashes(
     supabase,
@@ -131,10 +139,11 @@ export type ConfirmedTrabajoRow = TrabajoImportRow & { clientName: string | null
 export async function confirmTrabajosImport(
   rows: ConfirmedTrabajoRow[]
 ): Promise<{ inserted: number }> {
+  const withDescription = rows.filter((row) => row.description);
+  assertDates(withDescription.map((r) => ({ date: r.jobDate, label: r.description })));
   const supabase = await createClient();
 
-  const payload = rows
-    .filter((row) => row.description)
+  const payload = withDescription
     .map((row) => ({
       job_date: row.jobDate,
       description: row.description,

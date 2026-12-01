@@ -15,6 +15,7 @@ import { PriceHistoryChart } from "@/components/stock/price-history-chart";
 import { RegisterPurchaseDialog } from "@/components/stock/register-purchase-dialog";
 import { AdjustStockDialog } from "@/components/stock/adjust-stock-dialog";
 import { OnlineSaleSection } from "@/components/stock/online-sale-section";
+import { DeleteArticleDialog } from "@/components/stock/delete-article-dialog";
 import { listWcCategories } from "@/lib/woocommerce/categories";
 
 const MOVEMENT_LABELS: Record<string, string> = {
@@ -58,11 +59,25 @@ export default async function ArticuloDetallePage({
             {article.category?.name ?? "Sin categoría"}
           </p>
         </div>
-        <div className="flex gap-2">
-          <AdjustStockDialog articleId={article.id} />
-          <RegisterPurchaseDialog articleId={article.id} />
-        </div>
+        {article.is_active && (
+          <div className="flex gap-2">
+            <AdjustStockDialog articleId={article.id} />
+            <RegisterPurchaseDialog articleId={article.id} />
+            <DeleteArticleDialog
+              articleId={article.id}
+              articleName={article.name}
+              publishedOnline={article.woocommerce_product_id !== null}
+            />
+          </div>
+        )}
       </div>
+
+      {!article.is_active && (
+        <p className="rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+          Este artículo está borrado: no aparece en Stock. Se muestra solo para consultar su
+          historial.
+        </p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>

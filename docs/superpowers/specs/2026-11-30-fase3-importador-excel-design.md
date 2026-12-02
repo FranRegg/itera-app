@@ -98,7 +98,7 @@ Casos reales a cubrir (del archivo real):
    contiene "vendi" case-insensitive) para **preseleccionar** el checkbox de
    revisión — el usuario lo confirma o corrige, no se decide solo.
 2. **Matching contra artículos ya creados en esta corrida**: por cada fila,
-   se llama a `findBestArticleMatch` (reusada de Fase 2, sin cambios) contra
+   se agrupan por nombre idéntico (`articleKey`: sin mayúsculas, acentos ni espacios de más; un parecido difuso mezclaba modelos distintos) contra
    los artículos que esta misma importación ya creó — así "Cargador 20W
    Apple", comprado en 3 fechas distintas, se consolida en **un solo
    artículo con 3 `stock_movements` de compra**, no 3 artículos duplicados.

@@ -8,9 +8,11 @@ function toText(cell: unknown): string {
   return String(cell).trim();
 }
 
+/** Celda vacía o ilegible = 1 unidad; un 0 escrito en el Excel se respeta. */
 function toQuantity(cell: unknown): number {
+  if (cell === null || cell === undefined || cell === "") return 1;
   const n = Number(cell);
-  return Number.isFinite(n) && n > 0 ? n : 1;
+  return Number.isFinite(n) && n >= 0 ? n : 1;
 }
 
 function isRowEmpty(row: unknown[]): boolean {

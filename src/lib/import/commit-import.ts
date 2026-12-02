@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { createArticle } from "@/lib/services/stock";
 import { updateOnlineSaleSettings } from "@/lib/services/online-sale";
-import { findBestArticleMatch } from "@/lib/services/invoice-matching";
+import { articleKey } from "./article-key";
 import type { StockImportRow, TrabajoImportRow } from "./types";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -50,7 +50,8 @@ function assertDates(rows: { date: string | null; label: string }[]) {
 
 /**
  * Crea/reusa artículos y sus stock_movements para cada fila de Stock.
- * El matching es solo contra artículos creados DENTRO de esta misma
+ * Dos filas van al mismo artículo solo si el nombre es idéntico (ver
+ * articleKey), y solo contra artículos creados DENTRO de esta misma
  * importación (no contra el catálogo preexistente).
  *
  * Las filas ya importadas (mismo import_hash) se saltean, así correr el
@@ -66,7 +67,8 @@ export async function confirmStockImport(
     "stock_movements",
     rows.map((r) => r.importHash)
   );
-  const createdSoFar: { id: string; name: string }[] = [];
+  // nombre normalizado → id del artículo creado en esta importación
+  const createdSoFar = new Map<string, string>();
   let created = 0;
   let skipped = 0;
 
@@ -77,10 +79,11 @@ export async function confirmStockImport(
       continue;
     }
 
-    let articleId = findBestArticleMatch(row.detail, createdSoFar);
+    const key = articleKey(row.detail);
+    let articleId = createdSoFar.get(key);
     if (!articleId) {
       const article = await createArticle({ name: row.detail });
-      createdSoFar.push({ id: article.id, name: article.name });
+      createdSoFar.set(key, article.id);
       articleId = article.id;
       created += 1;
     }

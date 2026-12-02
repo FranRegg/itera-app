@@ -51,6 +51,13 @@ function formatArs(value: number | null): string {
   return value === null ? "—" : arsFormatter.format(value);
 }
 
+// Con el foco en un campo numérico, la rueda del mouse cambia el valor en vez de
+// scrollear: en una tabla larga eso altera cantidades sin que se note. Sacarle el
+// foco hace que la rueda vuelva a scrollear la página.
+function blurOnWheel(e: React.WheelEvent<HTMLInputElement>) {
+  e.currentTarget.blur();
+}
+
 function NumberInput({
   value,
   onChange,
@@ -64,6 +71,7 @@ function NumberInput({
     <Input
       type="number"
       className="w-28"
+      onWheel={blurOnWheel}
       value={value ?? ""}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
@@ -299,6 +307,7 @@ export default function ImportarExcelPage() {
                       <Input
                         type="number"
                         className="w-20"
+                        onWheel={blurOnWheel}
                         value={row.quantity}
                         disabled={row.alreadyImported}
                         onChange={(e) => updateStock(i, { quantity: Number(e.target.value) })}

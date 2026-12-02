@@ -10,6 +10,7 @@ import { parseStockSheet } from "@/lib/import/parse-stock-sheet";
 import { parseTrabajosSheet } from "@/lib/import/parse-trabajos-sheet";
 import type { StockImportRow, TrabajoImportRow } from "@/lib/import/types";
 import { Badge } from "@/components/ui/badge";
+import { blurOnWheel } from "@/lib/blur-on-wheel";
 import {
   confirmStockImportAction,
   confirmTrabajosImportAction,
@@ -49,13 +50,6 @@ const arsFormatter = new Intl.NumberFormat("es-AR", {
 
 function formatArs(value: number | null): string {
   return value === null ? "—" : arsFormatter.format(value);
-}
-
-// Con el foco en un campo numérico, la rueda del mouse cambia el valor en vez de
-// scrollear: en una tabla larga eso altera cantidades sin que se note. Sacarle el
-// foco hace que la rueda vuelva a scrollear la página.
-function blurOnWheel(e: React.WheelEvent<HTMLInputElement>) {
-  e.currentTarget.blur();
 }
 
 function NumberInput({

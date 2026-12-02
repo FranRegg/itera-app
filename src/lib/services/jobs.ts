@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { Job } from "@/lib/supabase/types";
+import type { Job, JobCost, JobPart } from "@/lib/supabase/types";
+import type { JobPayload } from "@/lib/jobs/job-input";
 
 /**
  * Trabajos ordenados del más reciente al más viejo. La búsqueda matchea
@@ -38,4 +39,39 @@ export async function listJobCities(): Promise<string[]> {
   if (error) throw error;
   const cities = new Set((data ?? []).map((row) => row.city as string).filter(Boolean));
   return [...cities].sort((a, b) => a.localeCompare(b, "es"));
+}
+
+export type JobDetail = Job & {
+  parts: (JobPart & { article: { id: string; name: string } | null })[];
+  costs: JobCost[];
+};
+
+/** Guarda el trabajo con sus repuestos (descontando stock) y costos. Devuelve el id. */
+export async function createJob(payload: JobPayload): Promise<string> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("fn_create_job", {
+    p_job: payload.job,
+    p_parts: payload.parts,
+    p_costs: payload.costs,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function getJob(id: string): Promise<JobDetail | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("*, parts:job_parts(*, article:articles(id, name)), costs:job_costs(*)")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return data as unknown as JobDetail | null;
+}
+
+/** Borra el trabajo y devuelve al stock los repuestos que usó. */
+export async function deleteJob(id: string): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("fn_delete_job", { p_job_id: id });
+  if (error) throw error;
 }

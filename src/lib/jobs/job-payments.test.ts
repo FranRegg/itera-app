@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { paymentArs, paymentsTotalArs, validatePayments } from "./job-payments";
+
+const accounts = [
+  { id: "ars", currency: "ARS" as const },
+  { id: "usd", currency: "USD" as const },
+];
+
+describe("paymentArs", () => {
+  it("un cobro en pesos va tal cual", () => {
+    expect(paymentArs({ accountId: "ars", amount: 30000, rate: null }, accounts)).toBe(30000);
+  });
+
+  it("un cobro en dólares se multiplica por su cotización", () => {
+    expect(paymentArs({ accountId: "usd", amount: 20, rate: 1300 }, accounts)).toBe(26000);
+  });
+
+  it("sin cotización o sin cuenta no se puede calcular", () => {
+    expect(paymentArs({ accountId: "usd", amount: 20, rate: null }, accounts)).toBeNull();
+    expect(paymentArs({ accountId: "", amount: 20, rate: null }, accounts)).toBeNull();
+  });
+});
+
+describe("paymentsTotalArs", () => {
+  it("suma los cobros en pesos e ignora los incompletos", () => {
+    expect(
+      paymentsTotalArs(
+        [
+          { accountId: "ars", amount: 30000, rate: null },
+          { accountId: "usd", amount: 20, rate: 1300 },
+          { accountId: "usd", amount: 10, rate: null },
+        ],
+        accounts
+      )
+    ).toBe(56000);
+  });
+
+  it("sin cobros da 0", () => {
+    expect(paymentsTotalArs([], accounts)).toBe(0);
+  });
+});
+
+describe("validatePayments", () => {
+  it("exige cuenta y monto", () => {
+    expect(validatePayments([{ accountId: "", amount: 0, rate: null }], accounts)).toEqual([
+      "Cobro 1: elegí una cuenta.",
+      "Cobro 1: el monto tiene que ser mayor a 0.",
+    ]);
+  });
+
+  it("exige cotización en los cobros en dólares", () => {
+    expect(validatePayments([{ accountId: "usd", amount: 20, rate: null }], accounts)).toEqual([
+      "Cobro 1: cargá la cotización del dólar.",
+    ]);
+  });
+
+  it("cobros completos no tienen errores", () => {
+    expect(
+      validatePayments(
+        [
+          { accountId: "ars", amount: 1000, rate: null },
+          { accountId: "usd", amount: 5, rate: 1200 },
+        ],
+        accounts
+      )
+    ).toEqual([]);
+  });
+});

@@ -6,6 +6,7 @@ import { todayInArgentina } from "@/lib/dates";
 import { buildArticleStats, priceAlerts, type MovementInput } from "@/lib/recommendations/article-stats";
 import { budgetArs, finalizeRecommendation } from "@/lib/recommendations/finalize";
 import { ADVISOR_MODEL, advisePurchases } from "@/lib/ai/gemini/purchase-advisor";
+import { storePricesByArticle } from "@/lib/services/prices";
 import type { AdvisorInput, RecommendationResult } from "@/lib/recommendations/types";
 
 export type SavedRecommendation = {
@@ -24,7 +25,7 @@ async function loadAdvisorInput(): Promise<AdvisorInput> {
   const today = todayInArgentina();
   const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
 
-  const [articlesRes, movementsRes, jobsRes, accounts, rate] = await Promise.all([
+  const [articlesRes, movementsRes, jobsRes, accounts, rate, storePrices] = await Promise.all([
     supabase.from("articles").select("id, name, stock_actual").eq("is_active", true).order("name"),
     supabase
       .from("stock_movements")
@@ -38,6 +39,7 @@ async function loadAdvisorInput(): Promise<AdvisorInput> {
       .order("job_date", { ascending: false }),
     listAccounts(),
     getTodayExchangeRate(),
+    storePricesByArticle(),
   ]);
   if (articlesRes.error) throw articlesRes.error;
   if (movementsRes.error) throw movementsRes.error;
@@ -59,7 +61,10 @@ async function loadAdvisorInput(): Promise<AdvisorInput> {
     budgetArs: budgetArs(accounts),
     // "fallback" es un valor de emergencia, no una cotización real.
     dolarVenta: rate.source === "fallback" ? null : Number(rate.usd_ars_sell),
-    articles: buildArticleStats(articles, movements, today),
+    articles: buildArticleStats(articles, movements, today).map((s) => ({
+      ...s,
+      storePrice: storePrices.get(s.id) ?? null,
+    })),
     jobs: jobsRes.data.map((j) => ({ date: j.job_date, description: j.description as string })),
   };
 }

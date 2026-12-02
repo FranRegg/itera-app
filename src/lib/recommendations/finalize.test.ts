@@ -74,6 +74,7 @@ describe("finalizeRecommendation", () => {
         unitCost: { amount: 12, currency: "USD" },
         costArs: 36000,
         withinBudget: true,
+        storePrice: null,
       },
       {
         articleId: "a2",
@@ -85,6 +86,7 @@ describe("finalizeRecommendation", () => {
         unitCost: { amount: 50000, currency: "ARS" },
         costArs: 100000,
         withinBudget: false,
+        storePrice: null,
       },
       {
         articleId: "a3",
@@ -96,6 +98,7 @@ describe("finalizeRecommendation", () => {
         unitCost: null,
         costArs: null,
         withinBudget: false,
+        storePrice: null,
       },
     ]);
   });
@@ -114,5 +117,16 @@ describe("finalizeRecommendation", () => {
     });
     expect(noRate.lines[0].costArs).toBeNull();
     expect(noRate.lines[0].withinBudget).toBe(true);
+  });
+
+  it("pasa el precio de tienda del artículo a la fila", () => {
+    const withStore = finalizeRecommendation({
+      output: { summary: "", items: [{ article_id: "a2", quantity: 1, priority: "urgente", reason: "" }], missing: [] },
+      stats: [{ ...stats[1], storePrice: { amount: 52000, currency: "ARS" } }],
+      budgetArs: 0,
+      dolarVenta: null,
+      priceAlerts: [],
+    });
+    expect(withStore.lines[0].storePrice).toEqual({ amount: 52000, currency: "ARS" });
   });
 });

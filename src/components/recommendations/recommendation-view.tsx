@@ -104,7 +104,14 @@ export function RecommendationView({ result }: { result: RecommendationResult })
                         </>
                       )}
                     </TableCell>
-                    <TableCell className="text-sm">{line.reason}</TableCell>
+                    <TableCell className="text-sm">
+                      {line.reason}
+                      {line.storePrice && (
+                        <div className="text-xs text-muted-foreground">
+                          Hoy en la tienda: {formatMoney(line.storePrice.amount, line.storePrice.currency)} c/u
+                        </div>
+                      )}
+                    </TableCell>
                   </TableRow>
                 </Fragment>
               ))}

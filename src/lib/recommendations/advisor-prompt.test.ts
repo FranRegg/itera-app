@@ -18,6 +18,7 @@ describe("buildAdvisorPrompt", () => {
           previousPrice: null,
           consumed90d: 1,
           consumed365d: 1,
+          storePrice: { amount: 31600, currency: "ARS" },
         },
       ],
       jobs: [{ date: "2026-11-30", description: "Cambio de batería iPhone 11" }],
@@ -26,6 +27,7 @@ describe("buildAdvisorPrompt", () => {
     expect(prompt).toContain("2026-11-30: Cambio de batería iPhone 11");
     expect(prompt).toContain("450000");
     expect(prompt).toContain("1200");
+    expect(prompt).toContain('"precio_tienda":"ARS 31600"');
   });
 });
 

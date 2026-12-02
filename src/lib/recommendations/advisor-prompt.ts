@@ -35,6 +35,7 @@ export function buildAdvisorPrompt(input: AdvisorInput): string {
         ultimo_precio: a.lastPrice ? `${a.lastPrice.currency} ${a.lastPrice.amount} (${a.lastPrice.date})` : null,
         consumo_real_90d: a.consumed90d,
         consumo_real_12m: a.consumed365d,
+        precio_tienda: a.storePrice ? `${a.storePrice.currency} ${a.storePrice.amount}` : null,
       })
     )
     .join("\n");
@@ -60,6 +61,9 @@ Qué devolver:
   que lo mencionan, "reason" una línea.
 - "summary": 3 a 5 líneas en español rioplatense con lo más importante. No calcules
   totales de plata: los calcula el sistema.
+
+"precio_tienda" es el precio actual en la página de un proveedor (si se sigue). Si es
+bastante más alto que el último precio de compra, mencionalo en el motivo.
 
 Artículos (uno por línea, JSON):
 ${articles}

@@ -14,6 +14,8 @@ export type ArticleStats = {
   previousPrice: PricePoint | null;
   consumed90d: number;
   consumed365d: number;
+  /** Precio actual en la tienda de un proveedor (productos relacionados en /precios). */
+  storePrice?: { amount: number; currency: Currency } | null;
 };
 
 export type PriceAlert = {
@@ -50,6 +52,8 @@ export type RecommendationLine = {
   unitCost: { amount: number; currency: Currency } | null;
   costArs: number | null;
   withinBudget: boolean;
+  /** Ausente en recomendaciones guardadas antes del seguimiento de precios. */
+  storePrice?: { amount: number; currency: Currency } | null;
 };
 
 /** Resultado final ya revisado; se guarda como output. */

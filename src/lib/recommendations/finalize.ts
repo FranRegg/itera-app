@@ -61,6 +61,7 @@ export function finalizeRecommendation(input: {
       reason: item.reason.trim(),
       unitCost: price ? { amount: price.amount, currency: price.currency } : null,
       costArs,
+      storePrice: stat.storePrice ?? null,
     });
   }
 

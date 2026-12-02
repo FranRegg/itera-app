@@ -34,8 +34,8 @@ que las recomendaciones de compra usen ese precio.
 1. **Agregar link**: URL + tipo (**producto** / **tienda o búsqueda**). Para un producto,
    artículo del stock opcional. Se lee al agregarlo; si falla: "No se pudo leer el
    precio de esta página" con el motivo.
-2. **Avisos de suba**: productos cuyo precio actual es mayor que el anterior en la
-   última revisión: producto, tienda, precio anterior → nuevo, porcentaje; si está
+2. **Avisos de suba**: productos cuyo precio actual es mayor que el anterior y cambió en los
+   últimos 7 días: producto, tienda, precio anterior → nuevo, porcentaje; si está
    relacionado, la última compra propia del artículo.
 3. **Productos seguidos**, agrupados por link: nombre, precio actual, variación,
    artículo relacionado (selector para cambiarlo), link a la página, historial
@@ -53,7 +53,7 @@ tienda (el más barato si hay varios) y Gemini lo recibe como dato.
 - `price_sources`: `id`, `url` (única), `kind` (`product` | `list`), `last_checked_at`,
   `last_error`, `created_at`.
 - `tracked_products`: `id`, `source_id` (FK cascade), `url`, `name`, `currency`,
-  `current_price`, `previous_price`, `article_id` (FK a artículos, `on delete set null`),
+  `current_price`, `previous_price`, `price_changed_at`, `article_id` (FK a artículos, `on delete set null`),
   `last_seen_at`, `created_at`; única (`source_id`, `url`).
 - `price_readings`: `id`, `product_id` (FK cascade), `price`, `currency`, `read_at`.
   Una fila la primera vez y cada vez que el precio cambia.

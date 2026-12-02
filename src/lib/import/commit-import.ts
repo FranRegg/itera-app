@@ -2,7 +2,8 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { createArticle } from "@/lib/services/stock";
 import { updateOnlineSaleSettings } from "@/lib/services/online-sale";
-import { findBestArticleMatch } from "@/lib/services/invoice-matching";
+import { articleKey } from "./article-key";
+import { stockRowSkipReason } from "./stock-row-filter";
 import type { StockImportRow, TrabajoImportRow } from "./types";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -50,37 +51,46 @@ function assertDates(rows: { date: string | null; label: string }[]) {
 
 /**
  * Crea/reusa artículos y sus stock_movements para cada fila de Stock.
- * El matching es solo contra artículos creados DENTRO de esta misma
+ * Dos filas van al mismo artículo solo si el nombre es idéntico (ver
+ * articleKey), y solo contra artículos creados DENTRO de esta misma
  * importación (no contra el catálogo preexistente).
+ *
+ * Las filas marcadas "Ya vendido" o con cantidad 0 no se cargan (no crean
+ * artículo ni movimientos, ver stockRowSkipReason): no dejan huella, así que
+ * en una reimportación vuelven a aparecer en la revisión.
  *
  * Las filas ya importadas (mismo import_hash) se saltean, así correr el
  * importador dos veces no duplica artículos ni stock.
  */
 export async function confirmStockImport(
   rows: ConfirmedStockRow[]
-): Promise<{ created: number; skipped: number }> {
-  assertDates(rows.filter((r) => r.detail).map((r) => ({ date: r.purchaseDate, label: r.detail })));
+): Promise<{ created: number; skipped: number; soldSkipped: number; zeroSkipped: number }> {
+  const toLoad = rows.filter((r) => stockRowSkipReason(r) === null);
+  assertDates(toLoad.map((r) => ({ date: r.purchaseDate, label: r.detail })));
   const supabase = await createClient();
   const alreadyImported = await findExistingHashes(
     supabase,
     "stock_movements",
     rows.map((r) => r.importHash)
   );
-  const createdSoFar: { id: string; name: string }[] = [];
+  // nombre normalizado → id del artículo creado en esta importación
+  const createdSoFar = new Map<string, string>();
   let created = 0;
   let skipped = 0;
+  const soldSkipped = rows.filter((r) => stockRowSkipReason(r) === "sold").length;
+  const zeroSkipped = rows.filter((r) => stockRowSkipReason(r) === "zero").length;
 
-  for (const row of rows) {
-    if (!row.detail) continue;
+  for (const row of toLoad) {
     if (alreadyImported.has(row.importHash)) {
       skipped += 1;
       continue;
     }
 
-    let articleId = findBestArticleMatch(row.detail, createdSoFar);
+    const key = articleKey(row.detail);
+    let articleId = createdSoFar.get(key);
     if (!articleId) {
       const article = await createArticle({ name: row.detail });
-      createdSoFar.push({ id: article.id, name: article.name });
+      createdSoFar.set(key, article.id);
       articleId = article.id;
       created += 1;
     }
@@ -103,17 +113,6 @@ export async function confirmStockImport(
     });
     if (entryError) throw entryError;
 
-    if (row.markedSold) {
-      const { error } = await supabase.from("stock_movements").insert({
-        article_id: articleId,
-        type: "sale",
-        quantity_delta: -row.quantity,
-        movement_date: row.purchaseDate,
-        note: "Marcado como ya vendido al importar desde ITera.xlsx",
-      });
-      if (error) throw error;
-    }
-
     if (row.salePrice) {
       await updateOnlineSaleSettings(articleId, {
         sell_online: false,
@@ -125,7 +124,7 @@ export async function confirmStockImport(
     }
   }
 
-  return { created, skipped };
+  return { created, skipped, soldSkipped, zeroSkipped };
 }
 
 export type ConfirmedTrabajoRow = TrabajoImportRow & { clientName: string | null };

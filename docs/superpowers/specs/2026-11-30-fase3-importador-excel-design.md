@@ -98,7 +98,7 @@ Casos reales a cubrir (del archivo real):
    contiene "vendi" case-insensitive) para **preseleccionar** el checkbox de
    revisión — el usuario lo confirma o corrige, no se decide solo.
 2. **Matching contra artículos ya creados en esta corrida**: por cada fila,
-   se llama a `findBestArticleMatch` (reusada de Fase 2, sin cambios) contra
+   se agrupan por nombre idéntico (`articleKey`: sin mayúsculas, acentos ni espacios de más; un parecido difuso mezclaba modelos distintos) contra
    los artículos que esta misma importación ya creó — así "Cargador 20W
    Apple", comprado en 3 fechas distintas, se consolida en **un solo
    artículo con 3 `stock_movements` de compra**, no 3 artículos duplicados.
@@ -113,10 +113,10 @@ Casos reales a cubrir (del archivo real):
    - Por cada fila **no marcada** "ya vendido": crea o reusa el artículo
      (por el matching del paso 2) e inserta un `stock_movement` tipo
      `purchase` con los datos de precio/fecha/cantidad.
-   - Por cada fila **marcada** "ya vendido": igual que arriba, pero además
-     inserta un segundo movimiento tipo `sale` con `quantity_delta` negativo
-     igual a la cantidad comprada — así el historial de precio de compra
-     queda completo pero `stock_actual` no se infla con algo que ya no está.
+   - Las filas **marcadas** "ya vendido" o con **cantidad 0** no se cargan: ni artículo ni
+     movimientos (decisión del usuario, 2026-12-02: no quiere en Stock
+     artículos con 0 que ya no existen). Como no dejan `import_hash`, en una
+     reimportación vuelven a aparecer en la revisión.
    - `sale_price` del artículo se completa con "Precio de venta" si se pudo
      parsear (si quedó vacío por ser un rango, el artículo queda sin precio
      de venta cargado — se completa a mano después, como cualquier artículo).

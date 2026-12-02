@@ -51,6 +51,13 @@ function formatArs(value: number | null): string {
   return value === null ? "—" : arsFormatter.format(value);
 }
 
+// Con el foco en un campo numérico, la rueda del mouse cambia el valor en vez de
+// scrollear: en una tabla larga eso altera cantidades sin que se note. Sacarle el
+// foco hace que la rueda vuelva a scrollear la página.
+function blurOnWheel(e: React.WheelEvent<HTMLInputElement>) {
+  e.currentTarget.blur();
+}
+
 function NumberInput({
   value,
   onChange,
@@ -64,6 +71,7 @@ function NumberInput({
     <Input
       type="number"
       className="w-28"
+      onWheel={blurOnWheel}
       value={value ?? ""}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
@@ -119,6 +127,8 @@ export default function ImportarExcelPage() {
     trabajos: number;
     skippedStock: number;
     skippedTrabajos: number;
+    soldStock: number;
+    zeroStock: number;
   } | null>(null);
 
   async function handleFile(file: File) {
@@ -193,6 +203,8 @@ export default function ImportarExcelPage() {
         trabajos: trabajosResult.inserted,
         skippedStock: stockRows.length - newStock.length + stockResult.skipped,
         skippedTrabajos: trabajoRows.length - trabajosResult.inserted,
+        soldStock: stockResult.soldSkipped,
+        zeroStock: stockResult.zeroSkipped,
       });
       setStep("done");
     } catch (err) {
@@ -295,6 +307,7 @@ export default function ImportarExcelPage() {
                       <Input
                         type="number"
                         className="w-20"
+                        onWheel={blurOnWheel}
                         value={row.quantity}
                         disabled={row.alreadyImported}
                         onChange={(e) => updateStock(i, { quantity: Number(e.target.value) })}
@@ -352,6 +365,12 @@ export default function ImportarExcelPage() {
           <p className="text-sm text-muted-foreground">
             Salteadas por estar ya importadas: {summary.skippedStock} de Stock,{" "}
             {summary.skippedTrabajos} de Trabajos.
+          </p>
+        )}
+        {summary && (summary.soldStock > 0 || summary.zeroStock > 0) && (
+          <p className="text-sm text-muted-foreground">
+            No se cargaron de Stock: {summary.soldStock} marcadas como ya vendidas,{" "}
+            {summary.zeroStock} con cantidad 0.
           </p>
         )}
       </CardContent>

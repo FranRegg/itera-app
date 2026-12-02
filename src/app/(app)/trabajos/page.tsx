@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { listJobCities, listJobs } from "@/lib/services/jobs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -46,12 +47,17 @@ export default async function TrabajosPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Trabajos</h1>
-        <p className="text-sm text-muted-foreground">
-          {jobs.length} trabajos{filtered && " (filtrados)"} · Total cobrado {money(totalCharged)}
-          {" · "}Mano de obra {money(totalLabor)}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Trabajos</h1>
+          <p className="text-sm text-muted-foreground">
+            {jobs.length} trabajos{filtered && " (filtrados)"} · Total cobrado {money(totalCharged)}
+            {" · "}Mano de obra {money(totalLabor)}
+          </p>
+        </div>
+        <Button asChild>
+          <Link href="/trabajos/nuevo">+ Nuevo trabajo</Link>
+        </Button>
       </div>
 
       <Card>
@@ -104,7 +110,7 @@ export default async function TrabajosPage({
                   <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
                     {filtered
                       ? "No hay trabajos que coincidan con el filtro."
-                      : "Todavía no hay trabajos. Podés importarlos desde Importar Excel."}
+                      : "Todavía no hay trabajos. Cargá uno con \"Nuevo trabajo\" o importalos desde Importar Excel."}
                   </TableCell>
                 </TableRow>
               )}
@@ -114,7 +120,9 @@ export default async function TrabajosPage({
                     {formatDate(job.job_date)}
                   </TableCell>
                   <TableCell className="max-w-md">
-                    <div className="font-medium">{job.description ?? "—"}</div>
+                    <Link href={`/trabajos/${job.id}`} className="font-medium hover:underline">
+                      {job.description ?? "—"}
+                    </Link>
                     {job.notes && (
                       <div className="text-xs whitespace-normal text-muted-foreground">
                         {job.notes}

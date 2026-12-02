@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { Job, JobCost, JobPart } from "@/lib/supabase/types";
+import type { Currency, Job, JobCost, JobPart } from "@/lib/supabase/types";
 import type { JobPayload } from "@/lib/jobs/job-input";
 
 /**
@@ -41,9 +41,18 @@ export async function listJobCities(): Promise<string[]> {
   return [...cities].sort((a, b) => a.localeCompare(b, "es"));
 }
 
+export type JobPaymentDetail = {
+  id: string;
+  amount: number;
+  currency: Currency;
+  exchange_rate: number;
+  account: { name: string } | null;
+};
+
 export type JobDetail = Job & {
   parts: (JobPart & { article: { id: string; name: string } | null })[];
   costs: JobCost[];
+  payments: JobPaymentDetail[];
 };
 
 /** Guarda el trabajo con sus repuestos (descontando stock) y costos. Devuelve el id. */
@@ -53,6 +62,7 @@ export async function createJob(payload: JobPayload): Promise<string> {
     p_job: payload.job,
     p_parts: payload.parts,
     p_costs: payload.costs,
+    p_payments: payload.payments,
   });
   if (error) throw error;
   return data as string;
@@ -62,7 +72,9 @@ export async function getJob(id: string): Promise<JobDetail | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("jobs")
-    .select("*, parts:job_parts(*, article:articles(id, name)), costs:job_costs(*)")
+    .select(
+      "*, parts:job_parts(*, article:articles(id, name)), costs:job_costs(*), payments:transactions(id, amount, currency, exchange_rate, account:accounts(name))"
+    )
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;

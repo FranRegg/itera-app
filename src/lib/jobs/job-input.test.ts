@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { validateJobInput, type JobFormInput } from "./job-input";
 
+const accounts = [
+  { id: "ars", currency: "ARS" as const },
+  { id: "usd", currency: "USD" as const },
+];
+
 const base: JobFormInput = {
   jobDate: "2026-12-02",
   description: "Cambio de módulo iPhone 13",
@@ -9,15 +14,15 @@ const base: JobFormInput = {
   notes: "",
   dolarCompra: null,
   dolarVenta: null,
-  total: 50000,
   manualLabor: null,
   parts: [],
   costs: [],
+  payments: [{ accountId: "ars", amount: 50000, rate: null }],
 };
 
 describe("validateJobInput", () => {
   it("un trabajo mínimo es válido y arma el payload", () => {
-    const result = validateJobInput(base);
+    const result = validateJobInput(base, accounts);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.payload.job).toEqual({
@@ -34,10 +39,14 @@ describe("validateJobInput", () => {
     });
     expect(result.payload.parts).toEqual([]);
     expect(result.payload.costs).toEqual([]);
+    expect(result.payload.payments).toEqual([{ account_id: "ars", amount: 50000, exchange_rate: 1 }]);
   });
 
   it("recorta los textos", () => {
-    const result = validateJobInput({ ...base, description: "  Pantalla  ", clientName: " Ana ", city: " Rosario " });
+    const result = validateJobInput(
+      { ...base, description: "  Pantalla  ", clientName: " Ana ", city: " Rosario " },
+      accounts
+    );
     expect(result.ok && result.payload.job).toMatchObject({
       description: "Pantalla",
       client_name: "Ana",
@@ -45,22 +54,53 @@ describe("validateJobInput", () => {
     });
   });
 
-  it("exige descripción, fecha y total", () => {
-    const result = validateJobInput({ ...base, description: " ", jobDate: "", total: null });
+  it("exige descripción y fecha", () => {
+    const result = validateJobInput({ ...base, description: " ", jobDate: "" }, accounts);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual(["La fecha es obligatoria.", "Describí el trabajo."]);
+  });
+
+  it("sin cobros el total es 0", () => {
+    const result = validateJobInput({ ...base, payments: [] }, accounts);
+    expect(result.ok && result.payload.job.total_charged).toBe(0);
+  });
+
+  it("el total suma cobros en pesos y en dólares con su cotización", () => {
+    const result = validateJobInput(
+      {
+        ...base,
+        payments: [
+          { accountId: "ars", amount: 30000, rate: null },
+          { accountId: "usd", amount: 20, rate: 1300 },
+        ],
+      },
+      accounts
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.payload.job.total_charged).toBe(56000);
+    expect(result.payload.payments).toEqual([
+      { account_id: "ars", amount: 30000, exchange_rate: 1 },
+      { account_id: "usd", amount: 20, exchange_rate: 1300 },
+    ]);
+  });
+
+  it("rechaza cobros incompletos", () => {
+    const result = validateJobInput({ ...base, payments: [{ accountId: "", amount: 0, rate: null }] }, accounts);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors).toEqual([
-      "La fecha es obligatoria.",
-      "Describí el trabajo.",
-      "Cargá el total cobrado.",
+      "Cobro 1: elegí una cuenta.",
+      "Cobro 1: el monto tiene que ser mayor a 0.",
     ]);
   });
 
   it("rechaza repuestos sin artículo o con cantidad 0", () => {
-    const result = validateJobInput({
-      ...base,
-      parts: [{ articleId: "", quantity: 0, unitCost: 100, unitCostCurrency: "ARS" }],
-    });
+    const result = validateJobInput(
+      { ...base, parts: [{ articleId: "", quantity: 0, unitCost: 100, unitCostCurrency: "ARS" }] },
+      accounts
+    );
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors).toEqual([
@@ -70,7 +110,7 @@ describe("validateJobInput", () => {
   });
 
   it("rechaza costos externos sin concepto o sin monto", () => {
-    const result = validateJobInput({ ...base, costs: [{ description: " ", amount: null }] });
+    const result = validateJobInput({ ...base, costs: [{ description: " ", amount: null }] }, accounts);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors).toEqual([
@@ -80,26 +120,29 @@ describe("validateJobInput", () => {
   });
 
   it("exige dólar venta si hay costos en USD", () => {
-    const result = validateJobInput({
-      ...base,
-      parts: [{ articleId: "a1", quantity: 1, unitCost: 20, unitCostCurrency: "USD" }],
-    });
+    const result = validateJobInput(
+      { ...base, parts: [{ articleId: "a1", quantity: 1, unitCost: 20, unitCostCurrency: "USD" }] },
+      accounts
+    );
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors).toEqual(["Cargá el dólar venta para convertir los costos en USD."]);
   });
 
   it("calcula insumos, mano de obra y costo en USD de cada repuesto", () => {
-    const result = validateJobInput({
-      ...base,
-      dolarVenta: 1200,
-      total: 60000,
-      parts: [
-        { articleId: "a1", quantity: 1, unitCost: 20, unitCostCurrency: "USD" },
-        { articleId: "a2", quantity: 2, unitCost: 6000, unitCostCurrency: "ARS" },
-      ],
-      costs: [{ description: " Tercerizado: placa ", amount: 10000 }],
-    });
+    const result = validateJobInput(
+      {
+        ...base,
+        dolarVenta: 1200,
+        payments: [{ accountId: "ars", amount: 60000, rate: null }],
+        parts: [
+          { articleId: "a1", quantity: 1, unitCost: 20, unitCostCurrency: "USD" },
+          { articleId: "a2", quantity: 2, unitCost: 6000, unitCostCurrency: "ARS" },
+        ],
+        costs: [{ description: " Tercerizado: placa ", amount: 10000 }],
+      },
+      accounts
+    );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.payload.job.historical_materials_cost).toBe(46000);
@@ -112,10 +155,10 @@ describe("validateJobInput", () => {
   });
 
   it("sin dólar venta, un repuesto en pesos queda sin costo en USD", () => {
-    const result = validateJobInput({
-      ...base,
-      parts: [{ articleId: "a2", quantity: 1, unitCost: 6000, unitCostCurrency: "ARS" }],
-    });
+    const result = validateJobInput(
+      { ...base, parts: [{ articleId: "a2", quantity: 1, unitCost: 6000, unitCostCurrency: "ARS" }] },
+      accounts
+    );
     expect(result.ok && result.payload.parts[0].unit_cost_usd).toBeNull();
   });
 });

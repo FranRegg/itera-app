@@ -13,6 +13,7 @@ import {
   type JobFormInput,
   type JobPartInput,
 } from "@/lib/jobs/job-input";
+import { paymentsTotalArs, type JobPaymentInput } from "@/lib/jobs/job-payments";
 import { blurOnWheel } from "@/lib/blur-on-wheel";
 import { createJobAction } from "@/app/(app)/trabajos/actions";
 import type { Currency } from "@/lib/supabase/types";
@@ -25,8 +26,11 @@ export type PickerArticle = {
   last_cost_currency: Currency | null;
 };
 
+export type PaymentAccountOption = { id: string; name: string; currency: Currency };
+
 type PartRow = JobPartInput & { key: number };
 type CostRow = JobCostInput & { key: number };
+type PaymentRow = JobPaymentInput & { key: number };
 
 const ars = new Intl.NumberFormat("es-AR", {
   style: "currency",
@@ -43,12 +47,14 @@ const selectClass =
 
 export function NewJobForm({
   articles,
+  accounts,
   cities,
   defaultDate,
   defaultDolarCompra,
   defaultDolarVenta,
 }: {
   articles: PickerArticle[];
+  accounts: PaymentAccountOption[];
   cities: string[];
   defaultDate: string;
   defaultDolarCompra: number | null;
@@ -61,7 +67,9 @@ export function NewJobForm({
   const [notes, setNotes] = useState("");
   const [dolarCompra, setDolarCompra] = useState<number | null>(defaultDolarCompra);
   const [dolarVenta, setDolarVenta] = useState<number | null>(defaultDolarVenta);
-  const [total, setTotal] = useState<number | null>(null);
+  const [payments, setPayments] = useState<PaymentRow[]>(() => [
+    { key: 0, accountId: accounts[0]?.id ?? "", amount: null, rate: null },
+  ]);
   const [manualLabor, setManualLabor] = useState<number | null>(null);
   const [parts, setParts] = useState<PartRow[]>([]);
   const [costs, setCosts] = useState<CostRow[]>([]);
@@ -77,6 +85,14 @@ export function NewJobForm({
     return articles.filter((a) => a.name.toLowerCase().includes(q)).slice(0, 8);
   }, [articles, search]);
 
+  const currencyOf = (accountId: string) => accounts.find((a) => a.id === accountId)?.currency;
+  // En un cobro en USD sin cotización propia se usa el dólar compra del trabajo.
+  const paymentInputs: JobPaymentInput[] = payments.map((p) => ({
+    accountId: p.accountId,
+    amount: p.amount,
+    rate: currencyOf(p.accountId) === "USD" ? (p.rate ?? dolarCompra) : null,
+  }));
+  const total = paymentsTotalArs(paymentInputs, accounts);
   const totals = computeJobTotals({ parts, costs, dolarVenta, total, manualLabor });
 
   // Cuánto se usa de cada artículo sumando todas las líneas, para el aviso de stock.
@@ -112,6 +128,10 @@ export function NewJobForm({
     setCosts((prev) => prev.map((c) => (c.key === key ? { ...c, ...patch } : c)));
   }
 
+  function updatePayment(key: number, patch: Partial<JobPaymentInput>) {
+    setPayments((prev) => prev.map((p) => (p.key === key ? { ...p, ...patch } : p)));
+  }
+
   function buildInput(): JobFormInput {
     return {
       jobDate,
@@ -121,7 +141,6 @@ export function NewJobForm({
       notes,
       dolarCompra,
       dolarVenta,
-      total,
       manualLabor,
       parts: parts.map((p) => ({
         articleId: p.articleId,
@@ -130,13 +149,14 @@ export function NewJobForm({
         unitCostCurrency: p.unitCostCurrency,
       })),
       costs: costs.map((c) => ({ description: c.description, amount: c.amount })),
+      payments: paymentInputs,
     };
   }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const input = buildInput();
-    const check = validateJobInput(input);
+    const check = validateJobInput(input, accounts);
     if (!check.ok) {
       setErrors(check.errors);
       return;
@@ -386,20 +406,98 @@ export function NewJobForm({
 
       <Card>
         <CardHeader>
+          <CardTitle>Cobros</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {accounts.length === 0 && (
+            <p className="text-sm text-destructive">
+              No hay cuentas cargadas: falta aplicar la migración de Finanzas.
+            </p>
+          )}
+          {payments.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              Sin cobros: el trabajo se guarda con total $0.
+            </p>
+          )}
+          {payments.map((payment) => {
+            const currency = currencyOf(payment.accountId);
+            return (
+              <div key={payment.key} className="flex flex-wrap items-end gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Cuenta</Label>
+                  <select
+                    className={selectClass}
+                    value={payment.accountId}
+                    onChange={(e) => updatePayment(payment.key, { accountId: e.target.value })}
+                  >
+                    {accounts.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Monto ({currency ?? "—"})</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="any"
+                    className="w-32"
+                    onWheel={blurOnWheel}
+                    value={payment.amount ?? ""}
+                    onChange={(e) => updatePayment(payment.key, { amount: toNumber(e.target.value) })}
+                  />
+                </div>
+                {currency === "USD" && (
+                  <div className="space-y-1">
+                    <Label className="text-xs">Cotización</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="any"
+                      className="w-28"
+                      onWheel={blurOnWheel}
+                      value={payment.rate ?? dolarCompra ?? ""}
+                      onChange={(e) => updatePayment(payment.key, { rate: toNumber(e.target.value) })}
+                    />
+                  </div>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setPayments((prev) => prev.filter((p) => p.key !== payment.key))}
+                >
+                  Quitar
+                </Button>
+              </div>
+            );
+          })}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              setPayments((prev) => [
+                ...prev,
+                { key: nextKey(), accountId: accounts[0]?.id ?? "", amount: null, rate: null },
+              ])
+            }
+          >
+            + Agregar cobro
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Montos</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-2">
-            <Label htmlFor="total">Total cobrado ($)</Label>
-            <Input
-              id="total"
-              type="number"
-              min="0"
-              step="any"
-              onWheel={blurOnWheel}
-              value={total ?? ""}
-              onChange={(e) => setTotal(toNumber(e.target.value))}
-            />
+            <Label>Total cobrado</Label>
+            <div className="flex h-9 items-center text-sm font-medium">{ars.format(total)}</div>
           </div>
           <div className="space-y-2">
             <Label>Insumos</Label>

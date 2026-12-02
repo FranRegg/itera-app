@@ -1,5 +1,11 @@
 import type { Currency } from "@/lib/supabase/types";
 import { computeJobTotals } from "./job-totals";
+import {
+  paymentsTotalArs,
+  validatePayments,
+  type JobPaymentInput,
+  type PaymentAccount,
+} from "./job-payments";
 
 export type JobPartInput = {
   articleId: string;
@@ -19,10 +25,10 @@ export type JobFormInput = {
   notes: string;
   dolarCompra: number | null;
   dolarVenta: number | null;
-  total: number | null;
   manualLabor: number | null;
   parts: JobPartInput[];
   costs: JobCostInput[];
+  payments: JobPaymentInput[];
 };
 
 /** Argumentos de fn_create_job (claves = columnas de la base). */
@@ -47,6 +53,7 @@ export type JobPayload = {
     unit_cost_usd: number | null;
   }[];
   costs: { description: string; amount: number }[];
+  payments: { account_id: string; amount: number; exchange_rate: number }[];
 };
 
 export type JobValidation = { ok: true; payload: JobPayload } | { ok: false; errors: string[] };
@@ -69,15 +76,15 @@ function unitCostUsd(part: JobPartInput, dolarVenta: number | null): number | nu
 
 /**
  * Valida el formulario y arma el payload de fn_create_job. Se usa en el
- * cliente (mensajes inmediatos) y otra vez en la server action.
+ * cliente (mensajes inmediatos) y otra vez en la server action. El total
+ * cobrado sale de los cobros; `accounts` da la moneda de cada cuenta.
  */
-export function validateJobInput(input: JobFormInput): JobValidation {
+export function validateJobInput(input: JobFormInput, accounts: PaymentAccount[]): JobValidation {
   const errors: string[] = [];
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.jobDate)) errors.push("La fecha es obligatoria.");
   const description = input.description.trim();
   if (!description) errors.push("Describí el trabajo.");
-  if (!isNonNegative(input.total)) errors.push("Cargá el total cobrado.");
 
   for (const rate of [input.dolarCompra, input.dolarVenta]) {
     if (rate !== null && !(Number.isFinite(rate) && rate > 0)) {
@@ -106,11 +113,14 @@ export function validateJobInput(input: JobFormInput): JobValidation {
     if (!isNonNegative(cost.amount)) errors.push(`Costo externo ${n}: cargá el monto.`);
   });
 
+  errors.push(...validatePayments(input.payments, accounts));
+
+  const total = paymentsTotalArs(input.payments, accounts);
   const totals = computeJobTotals({
     parts: input.parts,
     costs: input.costs,
     dolarVenta: input.dolarVenta,
-    total: input.total,
+    total,
     manualLabor: input.manualLabor,
   });
   if (totals.faltaDolar) errors.push("Cargá el dólar venta para convertir los costos en USD.");
@@ -128,7 +138,7 @@ export function validateJobInput(input: JobFormInput): JobValidation {
         notes: textOrNull(input.notes),
         dolar_compra_rate: input.dolarCompra,
         dolar_venta_rate: input.dolarVenta,
-        total_charged: input.total as number,
+        total_charged: total,
         labor_price: totals.manoDeObra,
         historical_materials_cost: totals.insumos,
       },
@@ -143,6 +153,14 @@ export function validateJobInput(input: JobFormInput): JobValidation {
         description: cost.description.trim(),
         amount: cost.amount as number,
       })),
+      payments: input.payments.map((payment) => {
+        const isUsd = accounts.find((a) => a.id === payment.accountId)?.currency === "USD";
+        return {
+          account_id: payment.accountId,
+          amount: payment.amount as number,
+          exchange_rate: isUsd ? (payment.rate as number) : 1,
+        };
+      }),
     },
   };
 }

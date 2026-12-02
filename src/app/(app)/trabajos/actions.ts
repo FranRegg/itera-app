@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createJob, deleteJob } from "@/lib/services/jobs";
+import { listAccounts } from "@/lib/services/finance";
 import { validateJobInput, type JobFormInput } from "@/lib/jobs/job-input";
 
 /**
@@ -10,7 +11,8 @@ import { validateJobInput, type JobFormInput } from "@/lib/jobs/job-input";
  * Los errores esperables se devuelven; si sale bien, redirige al detalle.
  */
 export async function createJobAction(input: JobFormInput): Promise<{ errors: string[] }> {
-  const result = validateJobInput(input);
+  const accounts = await listAccounts();
+  const result = validateJobInput(input, accounts);
   if (!result.ok) return { errors: result.errors };
 
   let id: string;
@@ -23,6 +25,7 @@ export async function createJobAction(input: JobFormInput): Promise<{ errors: st
 
   revalidatePath("/trabajos");
   revalidatePath("/stock", "layout");
+  revalidatePath("/finanzas");
   redirect(`/trabajos/${id}`);
 }
 
@@ -30,4 +33,5 @@ export async function deleteJobAction(id: string) {
   await deleteJob(id);
   revalidatePath("/trabajos");
   revalidatePath("/stock", "layout");
+  revalidatePath("/finanzas");
 }

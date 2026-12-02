@@ -3,10 +3,12 @@ import { listJobCities } from "@/lib/services/jobs";
 import { getTodayExchangeRate } from "@/lib/fx/get-rate";
 import { NewJobForm } from "@/components/jobs/new-job-form";
 import { todayInArgentina } from "@/lib/dates";
+import { listAccounts } from "@/lib/services/finance";
 
 export default async function NuevoTrabajoPage() {
-  const [articles, cities, rate] = await Promise.all([
+  const [articles, accounts, cities, rate] = await Promise.all([
     listArticles(),
+    listAccounts(),
     listJobCities(),
     getTodayExchangeRate(),
   ]);
@@ -24,6 +26,7 @@ export default async function NuevoTrabajoPage() {
           last_cost_amount: a.last_cost_amount === null ? null : Number(a.last_cost_amount),
           last_cost_currency: a.last_cost_currency,
         }))}
+        accounts={accounts.map((a) => ({ id: a.id, name: a.name, currency: a.currency }))}
         cities={cities}
         defaultDate={todayInArgentina()}
         defaultDolarCompra={hasRate ? Number(rate.usd_ars_buy) : null}

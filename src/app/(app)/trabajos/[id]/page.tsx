@@ -11,6 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { DeleteJobDialog } from "@/components/jobs/delete-job-dialog";
+import { formatMoney } from "@/lib/finance/format";
 
 const ars = new Intl.NumberFormat("es-AR", {
   style: "currency",
@@ -85,6 +86,43 @@ export default async function TrabajoDetallePage({
       <p className="text-sm text-muted-foreground">
         Dólar compra {job.dolar_compra_rate ?? "—"} · Dólar venta {job.dolar_venta_rate ?? "—"}
       </p>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Cobros</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Cuenta</TableHead>
+                <TableHead className="text-right">Monto</TableHead>
+                <TableHead className="text-right">Cotización</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {job.payments.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
+                    Sin cobros registrados en cuentas.
+                  </TableCell>
+                </TableRow>
+              )}
+              {job.payments.map((payment) => (
+                <TableRow key={payment.id}>
+                  <TableCell>{payment.account?.name ?? "—"}</TableCell>
+                  <TableCell className="text-right">
+                    {formatMoney(Number(payment.amount), payment.currency)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {payment.currency === "USD" ? payment.exchange_rate : "—"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

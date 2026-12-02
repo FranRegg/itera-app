@@ -210,3 +210,36 @@ export type Transaction = {
   created_by: string | null;
   created_at: string;
 };
+
+export type PriceSourceKind = "product" | "list";
+
+export type PriceSource = {
+  id: string;
+  url: string;
+  kind: PriceSourceKind;
+  last_checked_at: string | null;
+  last_error: string | null;
+  created_at: string;
+};
+
+export type TrackedProduct = {
+  id: string;
+  source_id: string;
+  url: string;
+  name: string;
+  currency: Currency;
+  current_price: number;
+  previous_price: number | null;
+  price_changed_at: string | null;
+  article_id: string | null;
+  last_seen_at: string;
+  created_at: string;
+};
+
+export type PriceReading = {
+  id: string;
+  product_id: string;
+  price: number;
+  currency: Currency;
+  read_at: string;
+};

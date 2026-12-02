@@ -2,13 +2,7 @@ import { listArticles } from "@/lib/services/stock";
 import { listJobCities } from "@/lib/services/jobs";
 import { getTodayExchangeRate } from "@/lib/fx/get-rate";
 import { NewJobForm } from "@/components/jobs/new-job-form";
-
-function todayInArgentina(): string {
-  // en-CA formatea como AAAA-MM-DD, que es lo que espera <input type="date">.
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-  }).format(new Date());
-}
+import { todayInArgentina } from "@/lib/dates";
 
 export default async function NuevoTrabajoPage() {
   const [articles, cities, rate] = await Promise.all([

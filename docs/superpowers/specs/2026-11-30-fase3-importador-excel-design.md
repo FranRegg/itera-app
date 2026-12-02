@@ -113,7 +113,7 @@ Casos reales a cubrir (del archivo real):
    - Por cada fila **no marcada** "ya vendido": crea o reusa el artículo
      (por el matching del paso 2) e inserta un `stock_movement` tipo
      `purchase` con los datos de precio/fecha/cantidad.
-   - Las filas **marcadas** "ya vendido" no se cargan: ni artículo ni
+   - Las filas **marcadas** "ya vendido" o con **cantidad 0** no se cargan: ni artículo ni
      movimientos (decisión del usuario, 2026-12-02: no quiere en Stock
      artículos con 0 que ya no existen). Como no dejan `import_hash`, en una
      reimportación vuelven a aparecer en la revisión.

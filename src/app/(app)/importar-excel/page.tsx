@@ -120,6 +120,7 @@ export default function ImportarExcelPage() {
     skippedStock: number;
     skippedTrabajos: number;
     soldStock: number;
+    zeroStock: number;
   } | null>(null);
 
   async function handleFile(file: File) {
@@ -195,6 +196,7 @@ export default function ImportarExcelPage() {
         skippedStock: stockRows.length - newStock.length + stockResult.skipped,
         skippedTrabajos: trabajoRows.length - trabajosResult.inserted,
         soldStock: stockResult.soldSkipped,
+        zeroStock: stockResult.zeroSkipped,
       });
       setStep("done");
     } catch (err) {
@@ -356,9 +358,10 @@ export default function ImportarExcelPage() {
             {summary.skippedTrabajos} de Trabajos.
           </p>
         )}
-        {summary && summary.soldStock > 0 && (
+        {summary && (summary.soldStock > 0 || summary.zeroStock > 0) && (
           <p className="text-sm text-muted-foreground">
-            No se cargaron {summary.soldStock} filas de Stock marcadas como ya vendidas.
+            No se cargaron de Stock: {summary.soldStock} marcadas como ya vendidas,{" "}
+            {summary.zeroStock} con cantidad 0.
           </p>
         )}
       </CardContent>

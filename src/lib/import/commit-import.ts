@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createArticle } from "@/lib/services/stock";
 import { updateOnlineSaleSettings } from "@/lib/services/online-sale";
 import { articleKey } from "./article-key";
+import { stockRowSkipReason } from "./stock-row-filter";
 import type { StockImportRow, TrabajoImportRow } from "./types";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -54,21 +55,18 @@ function assertDates(rows: { date: string | null; label: string }[]) {
  * articleKey), y solo contra artículos creados DENTRO de esta misma
  * importación (no contra el catálogo preexistente).
  *
- * Las filas marcadas "Ya vendido" no se cargan (no crean artículo ni
- * movimientos): no dejan huella, así que en una reimportación vuelven a
- * aparecer en la revisión.
+ * Las filas marcadas "Ya vendido" o con cantidad 0 no se cargan (no crean
+ * artículo ni movimientos, ver stockRowSkipReason): no dejan huella, así que
+ * en una reimportación vuelven a aparecer en la revisión.
  *
  * Las filas ya importadas (mismo import_hash) se saltean, así correr el
  * importador dos veces no duplica artículos ni stock.
  */
 export async function confirmStockImport(
   rows: ConfirmedStockRow[]
-): Promise<{ created: number; skipped: number; soldSkipped: number }> {
-  assertDates(
-    rows
-      .filter((r) => r.detail && !r.markedSold)
-      .map((r) => ({ date: r.purchaseDate, label: r.detail }))
-  );
+): Promise<{ created: number; skipped: number; soldSkipped: number; zeroSkipped: number }> {
+  const toLoad = rows.filter((r) => stockRowSkipReason(r) === null);
+  assertDates(toLoad.map((r) => ({ date: r.purchaseDate, label: r.detail })));
   const supabase = await createClient();
   const alreadyImported = await findExistingHashes(
     supabase,
@@ -79,15 +77,10 @@ export async function confirmStockImport(
   const createdSoFar = new Map<string, string>();
   let created = 0;
   let skipped = 0;
-  let soldSkipped = 0;
+  const soldSkipped = rows.filter((r) => stockRowSkipReason(r) === "sold").length;
+  const zeroSkipped = rows.filter((r) => stockRowSkipReason(r) === "zero").length;
 
-  for (const row of rows) {
-    if (!row.detail) continue;
-    // Lo que ya se vendió no se carga: ni artículo ni movimientos.
-    if (row.markedSold) {
-      soldSkipped += 1;
-      continue;
-    }
+  for (const row of toLoad) {
     if (alreadyImported.has(row.importHash)) {
       skipped += 1;
       continue;
@@ -131,7 +124,7 @@ export async function confirmStockImport(
     }
   }
 
-  return { created, skipped, soldSkipped };
+  return { created, skipped, soldSkipped, zeroSkipped };
 }
 
 export type ConfirmedTrabajoRow = TrabajoImportRow & { clientName: string | null };

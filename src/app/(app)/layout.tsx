@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { href: "/trabajos", label: "Trabajos" },
   { href: "/finanzas", label: "Finanzas" },
   { href: "/recomendaciones", label: "Recomendaciones" },
+  { href: "/precios", label: "Precios" },
   { href: "/importar-excel", label: "Importar Excel" },
 ];
 

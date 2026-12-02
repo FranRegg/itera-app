@@ -1,0 +1,166 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getJob } from "@/lib/services/jobs";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { DeleteJobDialog } from "@/components/jobs/delete-job-dialog";
+
+const ars = new Intl.NumberFormat("es-AR", {
+  style: "currency",
+  currency: "ARS",
+  maximumFractionDigits: 0,
+});
+
+function money(value: number | null): string {
+  return value === null ? "—" : ars.format(Number(value));
+}
+
+function formatDate(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+export default async function TrabajoDetallePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const job = await getJob(id);
+  if (!job) notFound();
+
+  const partsCount = job.parts.reduce((sum, p) => sum + Number(p.quantity), 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <Link href="/trabajos" className="text-sm text-muted-foreground hover:underline">
+            ← Trabajos
+          </Link>
+          <h1 className="text-2xl font-semibold">{job.description ?? "Trabajo"}</h1>
+          <p className="text-sm text-muted-foreground">
+            {formatDate(job.job_date)}
+            {job.client_name && ` · ${job.client_name}`}
+            {job.city && ` · ${job.city}`}
+          </p>
+        </div>
+        <DeleteJobDialog
+          jobId={job.id}
+          description={job.description ?? "este trabajo"}
+          partsCount={partsCount}
+        />
+      </div>
+
+      {job.notes && <p className="text-sm">{job.notes}</p>}
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-sm text-muted-foreground">Total cobrado</div>
+            <div className="text-2xl font-semibold">{money(job.total_charged)}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-sm text-muted-foreground">Insumos</div>
+            <div className="text-2xl font-semibold">{money(job.historical_materials_cost)}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-sm text-muted-foreground">Mano de obra</div>
+            <div className="text-2xl font-semibold">{money(job.labor_price)}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <p className="text-sm text-muted-foreground">
+        Dólar compra {job.dolar_compra_rate ?? "—"} · Dólar venta {job.dolar_venta_rate ?? "—"}
+      </p>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Repuestos de stock</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Artículo</TableHead>
+                <TableHead className="text-right">Cantidad</TableHead>
+                <TableHead className="text-right">Costo unitario</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {job.parts.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
+                    Sin repuestos de stock.
+                  </TableCell>
+                </TableRow>
+              )}
+              {job.parts.map((part) => (
+                <TableRow key={part.id}>
+                  <TableCell>
+                    {part.article ? (
+                      <Link href={`/stock/${part.article.id}`} className="hover:underline">
+                        {part.article.name}
+                      </Link>
+                    ) : (
+                      "Artículo borrado"
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">{part.quantity}</TableCell>
+                  <TableCell className="text-right">
+                    {part.unit_cost === null
+                      ? "—"
+                      : `${part.unit_cost_currency ?? ""} ${part.unit_cost}`}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Costos externos</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Concepto</TableHead>
+                <TableHead className="text-right">Monto</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {job.costs.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={2} className="py-6 text-center text-muted-foreground">
+                    Sin costos externos.
+                  </TableCell>
+                </TableRow>
+              )}
+              {job.costs.map((cost) => (
+                <TableRow key={cost.id}>
+                  <TableCell>{cost.description}</TableCell>
+                  <TableCell className="text-right">{money(cost.amount)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

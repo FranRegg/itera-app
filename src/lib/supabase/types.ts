@@ -162,3 +162,22 @@ export type Job = {
   created_at: string;
   updated_at: string;
 };
+
+export type JobPart = {
+  id: string;
+  job_id: string;
+  article_id: string;
+  quantity: number;
+  unit_cost: number | null;
+  unit_cost_currency: Currency | null;
+  unit_cost_usd: number | null;
+  created_at: string;
+};
+
+export type JobCost = {
+  id: string;
+  job_id: string;
+  description: string;
+  amount: number;
+  created_at: string;
+};

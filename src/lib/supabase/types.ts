@@ -181,3 +181,32 @@ export type JobCost = {
   amount: number;
   created_at: string;
 };
+
+export type AccountKind = "efectivo" | "billetera" | "banco" | "usd_billete";
+
+export type Account = {
+  id: string;
+  name: string;
+  kind: AccountKind;
+  currency: Currency;
+  balance: number;
+  sort_order: number;
+  created_at: string;
+};
+
+export type Transaction = {
+  id: string;
+  account_id: string;
+  direction: "in" | "out";
+  amount: number;
+  currency: Currency;
+  exchange_rate: number;
+  category: string | null;
+  description: string | null;
+  job_id: string | null;
+  invoice_id: string | null;
+  transfer_group_id: string | null;
+  tx_date: string;
+  created_by: string | null;
+  created_at: string;
+};

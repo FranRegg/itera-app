@@ -43,7 +43,7 @@ export async function updateArticleAction(id: string, formData: FormData) {
 export async function deactivateArticleAction(id: string) {
   await deactivateArticle(id);
   revalidatePath("/stock");
-  redirect("/stock");
+  revalidatePath(`/stock/${id}`);
 }
 
 export async function registerPurchaseAction(articleId: string, formData: FormData) {

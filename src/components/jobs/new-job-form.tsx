@@ -1,0 +1,457 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useRef, useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { computeJobTotals, partLineArs } from "@/lib/jobs/job-totals";
+import {
+  validateJobInput,
+  type JobCostInput,
+  type JobFormInput,
+  type JobPartInput,
+} from "@/lib/jobs/job-input";
+import { blurOnWheel } from "@/lib/blur-on-wheel";
+import { createJobAction } from "@/app/(app)/trabajos/actions";
+import type { Currency } from "@/lib/supabase/types";
+
+export type PickerArticle = {
+  id: string;
+  name: string;
+  stock_actual: number;
+  last_cost_amount: number | null;
+  last_cost_currency: Currency | null;
+};
+
+type PartRow = JobPartInput & { key: number };
+type CostRow = JobCostInput & { key: number };
+
+const ars = new Intl.NumberFormat("es-AR", {
+  style: "currency",
+  currency: "ARS",
+  maximumFractionDigits: 0,
+});
+
+function toNumber(value: string): number | null {
+  return value.trim() === "" ? null : Number(value);
+}
+
+const selectClass =
+  "h-9 rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+export function NewJobForm({
+  articles,
+  cities,
+  defaultDate,
+  defaultDolarCompra,
+  defaultDolarVenta,
+}: {
+  articles: PickerArticle[];
+  cities: string[];
+  defaultDate: string;
+  defaultDolarCompra: number | null;
+  defaultDolarVenta: number | null;
+}) {
+  const [jobDate, setJobDate] = useState(defaultDate);
+  const [description, setDescription] = useState("");
+  const [clientName, setClientName] = useState("");
+  const [city, setCity] = useState("");
+  const [notes, setNotes] = useState("");
+  const [dolarCompra, setDolarCompra] = useState<number | null>(defaultDolarCompra);
+  const [dolarVenta, setDolarVenta] = useState<number | null>(defaultDolarVenta);
+  const [total, setTotal] = useState<number | null>(null);
+  const [manualLabor, setManualLabor] = useState<number | null>(null);
+  const [parts, setParts] = useState<PartRow[]>([]);
+  const [costs, setCosts] = useState<CostRow[]>([]);
+  const [search, setSearch] = useState("");
+  const [errors, setErrors] = useState<string[]>([]);
+  const [pending, startTransition] = useTransition();
+  const keySeq = useRef(0);
+
+  const articleById = useMemo(() => new Map(articles.map((a) => [a.id, a])), [articles]);
+  const matches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return [];
+    return articles.filter((a) => a.name.toLowerCase().includes(q)).slice(0, 8);
+  }, [articles, search]);
+
+  const totals = computeJobTotals({ parts, costs, dolarVenta, total, manualLabor });
+
+  // Cuánto se usa de cada artículo sumando todas las líneas, para el aviso de stock.
+  const usedByArticle = new Map<string, number>();
+  for (const p of parts) {
+    usedByArticle.set(p.articleId, (usedByArticle.get(p.articleId) ?? 0) + (p.quantity || 0));
+  }
+
+  function nextKey() {
+    keySeq.current += 1;
+    return keySeq.current;
+  }
+
+  function addPart(article: PickerArticle) {
+    setParts((prev) => [
+      ...prev,
+      {
+        key: nextKey(),
+        articleId: article.id,
+        quantity: 1,
+        unitCost: article.last_cost_amount,
+        unitCostCurrency: article.last_cost_currency ?? "ARS",
+      },
+    ]);
+    setSearch("");
+  }
+
+  function updatePart(key: number, patch: Partial<JobPartInput>) {
+    setParts((prev) => prev.map((p) => (p.key === key ? { ...p, ...patch } : p)));
+  }
+
+  function updateCost(key: number, patch: Partial<JobCostInput>) {
+    setCosts((prev) => prev.map((c) => (c.key === key ? { ...c, ...patch } : c)));
+  }
+
+  function buildInput(): JobFormInput {
+    return {
+      jobDate,
+      description,
+      clientName,
+      city,
+      notes,
+      dolarCompra,
+      dolarVenta,
+      total,
+      manualLabor,
+      parts: parts.map((p) => ({
+        articleId: p.articleId,
+        quantity: p.quantity,
+        unitCost: p.unitCost,
+        unitCostCurrency: p.unitCostCurrency,
+      })),
+      costs: costs.map((c) => ({ description: c.description, amount: c.amount })),
+    };
+  }
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const input = buildInput();
+    const check = validateJobInput(input);
+    if (!check.ok) {
+      setErrors(check.errors);
+      return;
+    }
+    setErrors([]);
+    startTransition(async () => {
+      const result = await createJobAction(input);
+      if (result?.errors.length) setErrors(result.errors);
+    });
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Datos</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="job_date">Fecha</Label>
+            <Input
+              id="job_date"
+              type="date"
+              value={jobDate}
+              onChange={(e) => setJobDate(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="client_name">Cliente</Label>
+            <Input
+              id="client_name"
+              value={clientName}
+              onChange={(e) => setClientName(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="description">Trabajo</Label>
+            <Input
+              id="description"
+              placeholder="Cambio de módulo iPhone 13"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="city">Ciudad</Label>
+            <Input
+              id="city"
+              list="job-cities"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            />
+            <datalist id="job-cities">
+              {cities.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="dolar_compra">Dólar compra</Label>
+              <Input
+                id="dolar_compra"
+                type="number"
+                step="any"
+                onWheel={blurOnWheel}
+                value={dolarCompra ?? ""}
+                onChange={(e) => setDolarCompra(toNumber(e.target.value))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="dolar_venta">Dólar venta</Label>
+              <Input
+                id="dolar_venta"
+                type="number"
+                step="any"
+                onWheel={blurOnWheel}
+                value={dolarVenta ?? ""}
+                onChange={(e) => setDolarVenta(toNumber(e.target.value))}
+              />
+            </div>
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="notes">Observaciones</Label>
+            <textarea
+              id="notes"
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Repuestos de stock</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {parts.map((part) => {
+            const article = articleById.get(part.articleId);
+            const remaining = (article?.stock_actual ?? 0) - (usedByArticle.get(part.articleId) ?? 0);
+            const lineArs = partLineArs(part, dolarVenta);
+            return (
+              <div key={part.key} className="flex flex-wrap items-end gap-3 border-b pb-3">
+                <div className="min-w-48 flex-1">
+                  <div className="text-sm font-medium">{article?.name ?? "Artículo"}</div>
+                  <div className="text-xs text-muted-foreground">
+                    Stock: {article?.stock_actual ?? 0}
+                    {part.unitCost === null && " · sin costo cargado"}
+                  </div>
+                  {remaining < 0 && (
+                    <div className="text-xs text-destructive">
+                      Stock insuficiente: quedaría en {remaining}
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Cant.</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    step="any"
+                    className="w-20"
+                    onWheel={blurOnWheel}
+                    value={Number.isFinite(part.quantity) ? part.quantity : ""}
+                    onChange={(e) => updatePart(part.key, { quantity: Number(e.target.value) })}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Costo unit.</Label>
+                  <div className="flex gap-1">
+                    <select
+                      className={selectClass}
+                      value={part.unitCostCurrency}
+                      onChange={(e) =>
+                        updatePart(part.key, { unitCostCurrency: e.target.value as Currency })
+                      }
+                    >
+                      <option value="ARS">ARS</option>
+                      <option value="USD">USD</option>
+                    </select>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="any"
+                      className="w-28"
+                      onWheel={blurOnWheel}
+                      value={part.unitCost ?? ""}
+                      onChange={(e) => updatePart(part.key, { unitCost: toNumber(e.target.value) })}
+                    />
+                  </div>
+                </div>
+                <div className="w-28 text-right text-sm">
+                  {lineArs === null ? "falta dólar" : ars.format(lineArs)}
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setParts((prev) => prev.filter((p) => p.key !== part.key))}
+                >
+                  Quitar
+                </Button>
+              </div>
+            );
+          })}
+
+          <div className="space-y-2">
+            <Input
+              placeholder="Buscar artículo para agregar..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {matches.length > 0 && (
+              <ul className="divide-y rounded-md border">
+                {matches.map((a) => (
+                  <li key={a.id}>
+                    <button
+                      type="button"
+                      className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-muted"
+                      onClick={() => addPart(a)}
+                    >
+                      <span>{a.name}</span>
+                      <span className="text-muted-foreground">Stock: {a.stock_actual}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {search.trim() && matches.length === 0 && (
+              <p className="text-sm text-muted-foreground">Ningún artículo coincide.</p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Costos externos</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Tercerizados y compras del día que no están en stock. No tocan el stock.
+          </p>
+          {costs.map((cost) => (
+            <div key={cost.key} className="flex flex-wrap items-center gap-3">
+              <Input
+                className="min-w-48 flex-1"
+                placeholder="Tercerizado: cambio de placa (Juan)"
+                value={cost.description}
+                onChange={(e) => updateCost(cost.key, { description: e.target.value })}
+              />
+              <Input
+                type="number"
+                min="0"
+                step="any"
+                className="w-32"
+                placeholder="Monto $"
+                onWheel={blurOnWheel}
+                value={cost.amount ?? ""}
+                onChange={(e) => updateCost(cost.key, { amount: toNumber(e.target.value) })}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setCosts((prev) => prev.filter((c) => c.key !== cost.key))}
+              >
+                Quitar
+              </Button>
+            </div>
+          ))}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              setCosts((prev) => [...prev, { key: nextKey(), description: "", amount: null }])
+            }
+          >
+            + Agregar costo externo
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Montos</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-3">
+          <div className="space-y-2">
+            <Label htmlFor="total">Total cobrado ($)</Label>
+            <Input
+              id="total"
+              type="number"
+              min="0"
+              step="any"
+              onWheel={blurOnWheel}
+              value={total ?? ""}
+              onChange={(e) => setTotal(toNumber(e.target.value))}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Insumos</Label>
+            <div className="flex h-9 items-center text-sm font-medium">
+              {ars.format(totals.insumos)}
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="labor">Mano de obra ($)</Label>
+            <div className="flex gap-2">
+              <Input
+                id="labor"
+                type="number"
+                step="any"
+                onWheel={blurOnWheel}
+                value={totals.manoDeObra}
+                onChange={(e) => setManualLabor(toNumber(e.target.value))}
+              />
+              {manualLabor !== null && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setManualLabor(null)}
+                >
+                  Recalcular
+                </Button>
+              )}
+            </div>
+            {totals.manoDeObra < 0 && (
+              <p className="text-xs text-destructive">Trabajo a pérdida</p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {errors.length > 0 && (
+        <ul className="space-y-1 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+          {errors.map((err) => (
+            <li key={err}>{err}</li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex gap-2">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Guardando..." : "Guardar trabajo"}
+        </Button>
+        <Button type="button" variant="ghost" asChild>
+          <Link href="/trabajos">Cancelar</Link>
+        </Button>
+      </div>
+    </form>
+  );
+}

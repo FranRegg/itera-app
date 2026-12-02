@@ -119,6 +119,7 @@ export default function ImportarExcelPage() {
     trabajos: number;
     skippedStock: number;
     skippedTrabajos: number;
+    soldStock: number;
   } | null>(null);
 
   async function handleFile(file: File) {
@@ -193,6 +194,7 @@ export default function ImportarExcelPage() {
         trabajos: trabajosResult.inserted,
         skippedStock: stockRows.length - newStock.length + stockResult.skipped,
         skippedTrabajos: trabajoRows.length - trabajosResult.inserted,
+        soldStock: stockResult.soldSkipped,
       });
       setStep("done");
     } catch (err) {
@@ -352,6 +354,11 @@ export default function ImportarExcelPage() {
           <p className="text-sm text-muted-foreground">
             Salteadas por estar ya importadas: {summary.skippedStock} de Stock,{" "}
             {summary.skippedTrabajos} de Trabajos.
+          </p>
+        )}
+        {summary && summary.soldStock > 0 && (
+          <p className="text-sm text-muted-foreground">
+            No se cargaron {summary.soldStock} filas de Stock marcadas como ya vendidas.
           </p>
         )}
       </CardContent>

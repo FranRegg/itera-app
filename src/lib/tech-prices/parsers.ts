@@ -99,7 +99,9 @@ function stringField(block: string, name: string): string {
  * Hutec: /productos.js (archivo de contenido JS). Se lee como TEXTO, nunca se ejecuta:
  * se parte en bloques { ... } y se extraen los campos con expresiones regulares.
  */
-export function parseHutec(text: string): CompetitorOffer[] {
+export function parseHutec(raw: string): CompetitorOffer[] {
+  // Acepta saltos de línea de Windows (CRLF) además de los de Unix.
+  const text = raw.replace(/\r\n?/g, "\n");
   const start = text.indexOf("const PRODUCTOS");
   if (start < 0) return [];
   const blocks = text.slice(start).match(/\n {2}\{\n[\s\S]*?\n {2}\}/g) ?? [];

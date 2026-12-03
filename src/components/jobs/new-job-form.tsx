@@ -15,7 +15,8 @@ import {
 } from "@/lib/jobs/job-input";
 import { paymentsTotalArs, type JobPaymentInput } from "@/lib/jobs/job-payments";
 import { blurOnWheel } from "@/lib/blur-on-wheel";
-import { createJobAction } from "@/app/(app)/trabajos/actions";
+import { createJobAction, updateJobAction } from "@/app/(app)/trabajos/actions";
+import type { JobFormInitial } from "@/lib/jobs/job-edit";
 import { JOB_STATUSES, jobStatusLabel } from "@/lib/jobs/job-status";
 import type { Currency, JobStatus } from "@/lib/supabase/types";
 
@@ -53,6 +54,7 @@ export function NewJobForm({
   defaultDate,
   defaultDolarCompra,
   defaultDolarVenta,
+  edit,
 }: {
   articles: PickerArticle[];
   accounts: PaymentAccountOption[];
@@ -60,24 +62,38 @@ export function NewJobForm({
   defaultDate: string;
   defaultDolarCompra: number | null;
   defaultDolarVenta: number | null;
+  /** Modo edición: valores iniciales y total cobrado fijo (los cobros se manejan en la ficha). */
+  edit?: {
+    jobId: string;
+    fixedTotal: number;
+    status: JobStatus;
+    agreedPrice: number | null;
+    initial: JobFormInitial;
+  };
 }) {
-  const [jobDate, setJobDate] = useState(defaultDate);
-  const [description, setDescription] = useState("");
-  const [clientName, setClientName] = useState("");
-  const [city, setCity] = useState("");
-  const [notes, setNotes] = useState("");
-  const [status, setStatus] = useState<JobStatus>("in_progress");
-  const [agreedPrice, setAgreedPrice] = useState<number | null>(null);
-  const [dolarCompra, setDolarCompra] = useState<number | null>(defaultDolarCompra);
-  const [dolarVenta, setDolarVenta] = useState<number | null>(defaultDolarVenta);
+  const init = edit?.initial;
+  const [jobDate, setJobDate] = useState(init?.jobDate ?? defaultDate);
+  const [description, setDescription] = useState(init?.description ?? "");
+  const [clientName, setClientName] = useState(init?.clientName ?? "");
+  const [city, setCity] = useState(init?.city ?? "");
+  const [notes, setNotes] = useState(init?.notes ?? "");
+  const [status, setStatus] = useState<JobStatus>(edit?.status ?? "in_progress");
+  const [agreedPrice, setAgreedPrice] = useState<number | null>(edit?.agreedPrice ?? null);
+  const [dolarCompra, setDolarCompra] = useState<number | null>(init ? init.dolarCompra : defaultDolarCompra);
+  const [dolarVenta, setDolarVenta] = useState<number | null>(init ? init.dolarVenta : defaultDolarVenta);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
-  const [manualLabor, setManualLabor] = useState<number | null>(null);
-  const [parts, setParts] = useState<PartRow[]>([]);
-  const [costs, setCosts] = useState<CostRow[]>([]);
+  const [manualLabor, setManualLabor] = useState<number | null>(init?.manualLabor ?? null);
+  const [parts, setParts] = useState<PartRow[]>(() =>
+    (init?.parts ?? []).map((p, i) => ({ ...p, key: i + 1 }))
+  );
+  const [costs, setCosts] = useState<CostRow[]>(() =>
+    (init?.costs ?? []).map((c, i) => ({ ...c, key: 1000 + i }))
+  );
   const [search, setSearch] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
-  const keySeq = useRef(0);
+  // Las claves nuevas arrancan después de las de las filas iniciales.
+  const keySeq = useRef(2000);
 
   const articleById = useMemo(() => new Map(articles.map((a) => [a.id, a])), [articles]);
   const matches = useMemo(() => {
@@ -93,7 +109,7 @@ export function NewJobForm({
     amount: p.amount,
     rate: currencyOf(p.accountId) === "USD" ? (p.rate ?? dolarCompra) : null,
   }));
-  const total = paymentsTotalArs(paymentInputs, accounts);
+  const total = edit ? edit.fixedTotal : paymentsTotalArs(paymentInputs, accounts);
   const totals = computeJobTotals({ parts, costs, dolarVenta, total, manualLabor });
 
   // Cuánto se usa de cada artículo sumando todas las líneas, para el aviso de stock.
@@ -159,14 +175,14 @@ export function NewJobForm({
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const input = buildInput();
-    const check = validateJobInput(input, accounts);
+    const check = validateJobInput(input, accounts, edit ? { fixedTotal: edit.fixedTotal } : undefined);
     if (!check.ok) {
       setErrors(check.errors);
       return;
     }
     setErrors([]);
     startTransition(async () => {
-      const result = await createJobAction(input);
+      const result = edit ? await updateJobAction(edit.jobId, input) : await createJobAction(input);
       if (result?.errors.length) setErrors(result.errors);
     });
   }
@@ -242,33 +258,37 @@ export function NewJobForm({
               />
             </div>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="status">Estado</Label>
-            <select
-              id="status"
-              className={`${selectClass} w-full`}
-              value={status}
-              onChange={(e) => setStatus(e.target.value as JobStatus)}
-            >
-              {JOB_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {jobStatusLabel(s)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="agreed_price">Precio acordado ($, opcional)</Label>
-            <Input
-              id="agreed_price"
-              type="number"
-              min="0"
-              step="any"
-              onWheel={blurOnWheel}
-              value={agreedPrice ?? ""}
-              onChange={(e) => setAgreedPrice(toNumber(e.target.value))}
-            />
-          </div>
+          {!edit && (
+            <>
+            <div className="space-y-2">
+              <Label htmlFor="status">Estado</Label>
+              <select
+                id="status"
+                className={`${selectClass} w-full`}
+                value={status}
+                onChange={(e) => setStatus(e.target.value as JobStatus)}
+              >
+                {JOB_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {jobStatusLabel(s)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="agreed_price">Precio acordado ($, opcional)</Label>
+              <Input
+                id="agreed_price"
+                type="number"
+                min="0"
+                step="any"
+                onWheel={blurOnWheel}
+                value={agreedPrice ?? ""}
+                onChange={(e) => setAgreedPrice(toNumber(e.target.value))}
+              />
+            </div>
+            </>
+          )}
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="notes">Observaciones</Label>
             <textarea
@@ -434,91 +454,93 @@ export function NewJobForm({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Cobros</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {accounts.length === 0 && (
-            <p className="text-sm text-destructive">
-              No hay cuentas cargadas: falta aplicar la migración de Finanzas.
-            </p>
-          )}
-          {payments.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              Sin cobros por ahora: se pueden agregar después desde la ficha del trabajo.
-            </p>
-          )}
-          {payments.map((payment) => {
-            const currency = currencyOf(payment.accountId);
-            return (
-              <div key={payment.key} className="flex flex-wrap items-end gap-3">
-                <div className="space-y-1">
-                  <Label className="text-xs">Cuenta</Label>
-                  <select
-                    className={selectClass}
-                    value={payment.accountId}
-                    onChange={(e) => updatePayment(payment.key, { accountId: e.target.value })}
-                  >
-                    {accounts.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Monto ({currency ?? "—"})</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    step="any"
-                    className="w-32"
-                    onWheel={blurOnWheel}
-                    value={payment.amount ?? ""}
-                    onChange={(e) => updatePayment(payment.key, { amount: toNumber(e.target.value) })}
-                  />
-                </div>
-                {currency === "USD" && (
+      {!edit && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Cobros</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {accounts.length === 0 && (
+              <p className="text-sm text-destructive">
+                No hay cuentas cargadas: falta aplicar la migración de Finanzas.
+              </p>
+            )}
+            {payments.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                Sin cobros por ahora: se pueden agregar después desde la ficha del trabajo.
+              </p>
+            )}
+            {payments.map((payment) => {
+              const currency = currencyOf(payment.accountId);
+              return (
+                <div key={payment.key} className="flex flex-wrap items-end gap-3">
                   <div className="space-y-1">
-                    <Label className="text-xs">Cotización</Label>
+                    <Label className="text-xs">Cuenta</Label>
+                    <select
+                      className={selectClass}
+                      value={payment.accountId}
+                      onChange={(e) => updatePayment(payment.key, { accountId: e.target.value })}
+                    >
+                      {accounts.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Monto ({currency ?? "—"})</Label>
                     <Input
                       type="number"
                       min="0"
                       step="any"
-                      className="w-28"
+                      className="w-32"
                       onWheel={blurOnWheel}
-                      value={payment.rate ?? dolarCompra ?? ""}
-                      onChange={(e) => updatePayment(payment.key, { rate: toNumber(e.target.value) })}
+                      value={payment.amount ?? ""}
+                      onChange={(e) => updatePayment(payment.key, { amount: toNumber(e.target.value) })}
                     />
                   </div>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setPayments((prev) => prev.filter((p) => p.key !== payment.key))}
-                >
-                  Quitar
-                </Button>
-              </div>
-            );
-          })}
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              setPayments((prev) => [
-                ...prev,
-                { key: nextKey(), accountId: accounts[0]?.id ?? "", amount: null, rate: null },
-              ])
-            }
-          >
-            + Agregar cobro
-          </Button>
-        </CardContent>
-      </Card>
+                  {currency === "USD" && (
+                    <div className="space-y-1">
+                      <Label className="text-xs">Cotización</Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="any"
+                        className="w-28"
+                        onWheel={blurOnWheel}
+                        value={payment.rate ?? dolarCompra ?? ""}
+                        onChange={(e) => updatePayment(payment.key, { rate: toNumber(e.target.value) })}
+                      />
+                    </div>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPayments((prev) => prev.filter((p) => p.key !== payment.key))}
+                  >
+                    Quitar
+                  </Button>
+                </div>
+              );
+            })}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                setPayments((prev) => [
+                  ...prev,
+                  { key: nextKey(), accountId: accounts[0]?.id ?? "", amount: null, rate: null },
+                ])
+              }
+            >
+              + Agregar cobro
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -528,6 +550,9 @@ export function NewJobForm({
           <div className="space-y-2">
             <Label>Total cobrado</Label>
             <div className="flex h-9 items-center text-sm font-medium">{ars.format(total)}</div>
+            {edit && (
+              <p className="text-xs text-muted-foreground">Se cambia desde los cobros de la ficha.</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label>Insumos</Label>
@@ -574,10 +599,10 @@ export function NewJobForm({
 
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
-          {pending ? "Guardando..." : "Guardar trabajo"}
+          {pending ? "Guardando..." : edit ? "Guardar cambios" : "Guardar trabajo"}
         </Button>
         <Button type="button" variant="ghost" asChild>
-          <Link href="/trabajos">Cancelar</Link>
+          <Link href={edit ? `/trabajos/${edit.jobId}` : "/trabajos"}>Cancelar</Link>
         </Button>
       </div>
     </form>

@@ -12,6 +12,13 @@ import {
 } from "@/components/ui/table";
 import { DeleteJobDialog } from "@/components/jobs/delete-job-dialog";
 import { formatMoney } from "@/lib/finance/format";
+import { listAccounts } from "@/lib/services/finance";
+import { todayInArgentina } from "@/lib/dates";
+import { pendingBalance } from "@/lib/jobs/job-status";
+import { JobStatusBadge } from "@/components/jobs/job-status-badge";
+import { JobStatusControl } from "@/components/jobs/job-status-control";
+import { AgreedPriceForm } from "@/components/jobs/agreed-price-form";
+import { AddJobPaymentDialog } from "@/components/jobs/add-job-payment-dialog";
 
 const ars = new Intl.NumberFormat("es-AR", {
   style: "currency",
@@ -34,10 +41,12 @@ export default async function TrabajoDetallePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const job = await getJob(id);
+  const [job, accounts] = await Promise.all([getJob(id), listAccounts()]);
   if (!job) notFound();
 
   const partsCount = job.parts.reduce((sum, p) => sum + Number(p.quantity), 0);
+  const agreedPrice = job.agreed_price === null ? null : Number(job.agreed_price);
+  const pending = pendingBalance(agreedPrice, Number(job.total_charged));
 
   return (
     <div className="space-y-6">
@@ -52,6 +61,9 @@ export default async function TrabajoDetallePage({
             {job.client_name && ` · ${job.client_name}`}
             {job.city && ` · ${job.city}`}
           </p>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <JobStatusBadge status={job.status} />
+          </div>
         </div>
         <DeleteJobDialog
           jobId={job.id}
@@ -60,15 +72,34 @@ export default async function TrabajoDetallePage({
         />
       </div>
 
+      <JobStatusControl jobId={job.id} status={job.status} pending={pending} />
+
       {job.notes && <p className="text-sm">{job.notes}</p>}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>
           <CardContent className="pt-6">
-            <div className="text-sm text-muted-foreground">Total cobrado</div>
+            <div className="text-sm text-muted-foreground">Precio acordado</div>
+            <AgreedPriceForm jobId={job.id} agreedPrice={agreedPrice} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-sm text-muted-foreground">Cobrado</div>
             <div className="text-2xl font-semibold">{money(job.total_charged)}</div>
           </CardContent>
         </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-sm text-muted-foreground">Falta cobrar</div>
+            <div className={`text-2xl font-semibold ${pending ? "text-amber-700" : ""}`}>
+              {pending === null ? "—" : money(pending)}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
         <Card>
           <CardContent className="pt-6">
             <div className="text-sm text-muted-foreground">Insumos</div>
@@ -88,13 +119,21 @@ export default async function TrabajoDetallePage({
       </p>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
           <CardTitle>Cobros</CardTitle>
+          <AddJobPaymentDialog
+            jobId={job.id}
+            accounts={accounts.map((a) => ({ id: a.id, name: a.name, currency: a.currency }))}
+            defaultDate={todayInArgentina()}
+            defaultRate={job.dolar_compra_rate === null ? null : Number(job.dolar_compra_rate)}
+            suggestedAmount={pending && pending > 0 ? pending : null}
+          />
         </CardHeader>
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>Fecha</TableHead>
                 <TableHead>Cuenta</TableHead>
                 <TableHead className="text-right">Monto</TableHead>
                 <TableHead className="text-right">Cotización</TableHead>
@@ -103,13 +142,14 @@ export default async function TrabajoDetallePage({
             <TableBody>
               {job.payments.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={3} className="py-6 text-center text-muted-foreground">
+                  <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
                     Sin cobros registrados en cuentas.
                   </TableCell>
                 </TableRow>
               )}
               {job.payments.map((payment) => (
                 <TableRow key={payment.id}>
+                  <TableCell className="whitespace-nowrap text-sm">{formatDate(payment.tx_date)}</TableCell>
                   <TableCell>{payment.account?.name ?? "—"}</TableCell>
                   <TableCell className="text-right">
                     {formatMoney(Number(payment.amount), payment.currency)}

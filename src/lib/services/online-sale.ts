@@ -8,9 +8,10 @@ export type OnlineSaleInput = {
   sale_price_currency: Currency | null;
   description: string | null;
   wc_category_id: number | null;
+  margin_pct: number | null;
 };
 
-export async function updateOnlineSaleSettings(articleId: string, input: OnlineSaleInput) {
+export async function updateOnlineSaleSettings(articleId: string, input: Partial<OnlineSaleInput>) {
   const supabase = await createClient();
   const { error } = await supabase.from("articles").update(input).eq("id", articleId);
   if (error) throw error;

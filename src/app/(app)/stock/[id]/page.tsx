@@ -15,6 +15,7 @@ import { PriceHistoryChart } from "@/components/stock/price-history-chart";
 import { RegisterPurchaseDialog } from "@/components/stock/register-purchase-dialog";
 import { AdjustStockDialog } from "@/components/stock/adjust-stock-dialog";
 import { OnlineSaleSection } from "@/components/stock/online-sale-section";
+import { effectiveMargin } from "@/lib/pricing/auto-price";
 import { DeleteArticleDialog } from "@/components/stock/delete-article-dialog";
 import { listWcCategories } from "@/lib/woocommerce/categories";
 
@@ -170,7 +171,11 @@ export default async function ArticuloDetallePage({
         </CardContent>
       </Card>
 
-      <OnlineSaleSection article={article} categories={wcCategories} />
+      <OnlineSaleSection
+        article={article}
+        categories={wcCategories}
+        autoMargin={effectiveMargin(article.margin_pct, article.category?.margin_pct ?? null)}
+      />
     </div>
   );
 }

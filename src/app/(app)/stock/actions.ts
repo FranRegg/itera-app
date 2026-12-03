@@ -11,6 +11,7 @@ import {
 } from "@/lib/services/stock";
 import { updateOnlineSaleSettings, uploadArticleImage } from "@/lib/services/online-sale";
 import { publishArticle } from "@/lib/woocommerce/sync";
+import { recalculateAutoPrices } from "@/lib/services/pricing";
 
 export async function createArticleAction(formData: FormData) {
   const name = String(formData.get("name") || "").trim();
@@ -75,10 +76,23 @@ export async function saveOnlineSaleAction(articleId: string, formData: FormData
     ? Number(formData.get("sale_price"))
     : null;
 
+  const marginText = String(formData.get("margin_pct") ?? "").trim().replace(",", ".");
+  const margin_pct = marginText === "" ? null : Number(marginText);
+  if (margin_pct !== null && (!Number.isFinite(margin_pct) || margin_pct < 0)) {
+    throw new Error("El margen tiene que ser un número mayor o igual a 0");
+  }
+  // Con margen (propio o de la categoría) el precio lo calcula el recálculo: no se pisa con el formulario.
+  const autoPriced = formData.get("auto_priced") === "1" || margin_pct !== null;
+
   await updateOnlineSaleSettings(articleId, {
     sell_online,
-    sale_price,
-    sale_price_currency: sale_price ? (formData.get("sale_price_currency") as "ARS" | "USD") : null,
+    margin_pct,
+    ...(autoPriced
+      ? {}
+      : {
+          sale_price,
+          sale_price_currency: sale_price ? (formData.get("sale_price_currency") as "ARS" | "USD") : null,
+        }),
     description: (formData.get("description") as string) || null,
     wc_category_id: formData.get("wc_category_id") ? Number(formData.get("wc_category_id")) : null,
   });
@@ -88,6 +102,9 @@ export async function saveOnlineSaleAction(articleId: string, formData: FormData
     await uploadArticleImage(articleId, image);
   }
 
+  if (autoPriced) {
+    await recalculateAutoPrices();
+  }
   if (sell_online) {
     await publishArticle(articleId);
   }

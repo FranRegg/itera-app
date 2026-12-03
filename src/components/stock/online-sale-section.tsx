@@ -25,9 +25,11 @@ const STATUS_VARIANT: Record<Article["wc_sync_status"], "secondary" | "default" 
 export function OnlineSaleSection({
   article,
   categories,
+  autoMargin,
 }: {
   article: Article;
   categories: WcCategory[];
+  autoMargin: number | null;
 }) {
   const [pending, setPending] = useState(false);
   const { setSyncing, setIdle, setError } = useSyncStatus();
@@ -92,6 +94,30 @@ export function OnlineSaleSection({
             Vender en la web
           </label>
 
+          <div className="space-y-2">
+            <Label htmlFor="margin_pct">Margen propio (%)</Label>
+            <Input
+              id="margin_pct"
+              name="margin_pct"
+              type="number"
+              min={0}
+              step="0.1"
+              placeholder="El de la categoría"
+              defaultValue={article.margin_pct ?? ""}
+              className="w-40"
+            />
+          </div>
+
+          {autoMargin !== null ? (
+            <p className="text-sm">
+              <input type="hidden" name="auto_priced" value="1" />
+              <span className="font-medium">Precio automático:</span>{" "}
+              {article.sale_price !== null
+                ? `ARS ${Number(article.sale_price).toLocaleString("es-AR")}`
+                : "sin calcular (falta costo)"}
+              <span className="text-muted-foreground"> · margen {autoMargin}% sobre el último costo</span>
+            </p>
+          ) : (
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="sale_price">Precio de venta</Label>
@@ -117,6 +143,7 @@ export function OnlineSaleSection({
               </select>
             </div>
           </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="description">Descripción</Label>

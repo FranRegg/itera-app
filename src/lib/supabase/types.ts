@@ -132,7 +132,7 @@ export type InvoiceItem = {
   created_at: string;
 };
 
-export type JobStatus = "pending" | "in_progress" | "done" | "delivered" | "cancelled";
+export type JobStatus = "in_progress" | "ready" | "delivered";
 
 export type Job = {
   id: string;
@@ -158,6 +158,8 @@ export type Job = {
   dolar_compra_rate: number | null;
   dolar_venta_rate: number | null;
   historical_materials_cost: number | null;
+  agreed_price: number | null;
+  labor_is_manual: boolean;
   created_by: string | null;
   created_at: string;
   updated_at: string;

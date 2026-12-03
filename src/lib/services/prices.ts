@@ -1,4 +1,5 @@
 import "server-only";
+import { isTransientGeminiError } from "@/lib/ai/gemini/retry";
 import { createClient } from "@/lib/supabase/server";
 import type { Currency, PriceSource, PriceSourceKind, TrackedProduct } from "@/lib/supabase/types";
 import { extractStructuredPrice, htmlToText } from "@/lib/prices/html";
@@ -129,7 +130,9 @@ async function checkSource(source: PriceSource, robotsCache: Map<string, string>
     message =
       err instanceof PriceReadError
         ? err.message
-        : "No se pudo leer la página (sin conexión, la página tardó demasiado o cambió su formato).";
+        : isTransientGeminiError(err)
+          ? "La IA de Google (Gemini) está saturada en este momento. Probá de nuevo en unos minutos."
+          : "No se pudo leer la página (sin conexión, la página tardó demasiado o cambió su formato).";
   }
   const { error } = await supabase
     .from("price_sources")

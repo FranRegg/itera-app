@@ -1,6 +1,7 @@
 import "server-only";
 import { Type } from "@google/genai";
 import { getGeminiClient } from "./client";
+import { withRetry } from "./retry";
 import { parseListResponse, parseProductResponse, type PageReading } from "@/lib/prices/ai-response";
 
 const MODEL = "gemini-2.5-flash";
@@ -43,11 +44,14 @@ para dólares (US$, USD, u$s). Si hay precio de lista y precio de oferta, usá e
 paga (el de oferta). No inventes precios: si no está, no lo pongas.`;
 
 async function ask(prompt: string, schema: object): Promise<string> {
-  const response = await getGeminiClient().models.generateContent({
-    model: MODEL,
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    config: { responseMimeType: "application/json", responseSchema: schema },
-  });
+  // Gemini a veces responde 503 ("high demand"): se reintenta antes de dar error.
+  const response = await withRetry(() =>
+    getGeminiClient().models.generateContent({
+      model: MODEL,
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      config: { responseMimeType: "application/json", responseSchema: schema },
+    }),
+  );
   return response.text ?? "{}";
 }
 

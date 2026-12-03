@@ -269,3 +269,23 @@ export type PricingSettings = {
   last_run_at: string | null;
   last_run_summary: PricingRunSummary | null;
 };
+
+export type CompetitorStore = "rosario_norte" | "irosariocentro" | "hutec";
+
+export type CompetitorPriceRow = {
+  id: string;
+  store: CompetitorStore;
+  key: string;
+  screen: string | null;
+  ram_gb: number | null;
+  name: string;
+  price_usd: number;
+  read_at: string;
+};
+
+export type CompetitorReadRow = {
+  store: CompetitorStore;
+  last_ok_at: string | null;
+  last_error: string | null;
+  last_error_at: string | null;
+};

@@ -1,19 +1,9 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { logoutAction } from "@/app/(auth)/login/actions";
 import { Button } from "@/components/ui/button";
 import { SyncStatusProvider } from "@/components/layout/sync-status-context";
 import { HeaderLogo } from "@/components/layout/header-logo";
-
-const NAV_ITEMS = [
-  { href: "/stock", label: "Stock" },
-  { href: "/facturas", label: "Facturas" },
-  { href: "/trabajos", label: "Trabajos" },
-  { href: "/finanzas", label: "Finanzas" },
-  { href: "/recomendaciones", label: "Recomendaciones" },
-  { href: "/precios", label: "Precios" },
-  { href: "/importar-excel", label: "Importar Excel" },
-];
+import { MainNav } from "@/components/layout/main-nav";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -21,22 +11,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <SyncStatusProvider>
-      <div className="min-h-screen bg-muted/20">
-        <header className="border-b bg-background">
+      <div className="min-h-screen bg-background">
+        <header className="border-b bg-card">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
             <div className="flex items-center gap-6">
               <HeaderLogo />
-              <nav className="hidden items-center gap-4 text-sm sm:flex">
-                {NAV_ITEMS.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-              </nav>
+              <MainNav className="hidden sm:flex" />
             </div>
             <div className="flex items-center gap-3">
               <span className="hidden text-sm text-muted-foreground sm:inline">
@@ -49,13 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               </form>
             </div>
           </div>
-          <nav className="flex items-center gap-4 overflow-x-auto px-4 py-2 text-sm sm:hidden">
-            {NAV_ITEMS.map((item) => (
-              <Link key={item.href} href={item.href} className="text-muted-foreground">
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+          <MainNav className="flex overflow-x-auto px-4 pb-2 sm:hidden" />
         </header>
         <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
       </div>

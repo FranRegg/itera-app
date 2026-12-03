@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronRight, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -171,10 +172,18 @@ export function TechPricesPanel({
           </ul>
         </div>
         <div className="flex flex-col items-end gap-1">
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button asChild>
+              <Link href="/precios/nuevo-producto">
+                <Plus />
+                Cargar producto nuevo
+              </Link>
+            </Button>
           <Button variant="outline" onClick={read} disabled={reading}>
             <RefreshCw className={reading ? "animate-spin" : ""} />
             {reading ? "Leyendo competencia…" : "Actualizar competencia"}
           </Button>
+          </div>
           {readMsg && <span className="text-xs text-destructive">{readMsg}</span>}
         </div>
       </div>

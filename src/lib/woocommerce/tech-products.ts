@@ -19,15 +19,36 @@ function familyOfCategory(name: string): TechFamily | null {
   return null;
 }
 
-/** Filas de precios (una por producto + configuración sin color) de los productos variables de iPhone, iPad y MacBook. */
-export async function listTechRows(): Promise<TechRow[]> {
-  const client = getWooCommerceClient();
+async function techFamiliesByCategory(client: ReturnType<typeof getWooCommerceClient>) {
   const { data: cats } = await client.get("products/categories", { per_page: 100 });
   const families = new Map<number, TechFamily>();
   for (const c of cats as WcCategoryRaw[]) {
     const family = familyOfCategory(c.name);
     if (family) families.set(c.id, family);
   }
+  return families;
+}
+
+/** Productos de tecnología de la web (cualquier estado), para detectar duplicados al cargar uno nuevo. */
+export async function listWebTechProducts(): Promise<{ id: number; name: string; family: TechFamily }[]> {
+  const client = getWooCommerceClient();
+  const families = await techFamiliesByCategory(client);
+  if (families.size === 0) return [];
+  const { data } = await client.get("products", {
+    category: [...families.keys()].join(","),
+    status: "any",
+    per_page: 100,
+  });
+  return (data as WcProductRaw[]).flatMap((p) => {
+    const family = p.categories.map((c) => families.get(c.id)).find(Boolean);
+    return family ? [{ id: p.id, name: p.name, family }] : [];
+  });
+}
+
+/** Filas de precios (una por producto + configuración sin color) de los productos variables de iPhone, iPad y MacBook. */
+export async function listTechRows(): Promise<TechRow[]> {
+  const client = getWooCommerceClient();
+  const families = await techFamiliesByCategory(client);
   if (families.size === 0) return [];
 
   const { data: products } = await client.get("products", {

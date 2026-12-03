@@ -2,6 +2,7 @@ import Link from "next/link";
 import { listJobCities, listJobs, openJobsSummary } from "@/lib/services/jobs";
 import { parseJobFilter, pendingBalance } from "@/lib/jobs/job-status";
 import { JobStatusBadge } from "@/components/jobs/job-status-badge";
+import { AutoSubmitSelect } from "@/components/jobs/auto-submit-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -83,7 +84,7 @@ export default async function TrabajosPage({
               defaultValue={q}
               className="h-9 w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
-            <select
+            <AutoSubmitSelect
               name="ciudad"
               defaultValue={ciudad ?? ""}
               className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -94,8 +95,8 @@ export default async function TrabajosPage({
                   {city}
                 </option>
               ))}
-            </select>
-            <select
+            </AutoSubmitSelect>
+            <AutoSubmitSelect
               name="estado"
               defaultValue={estado ?? ""}
               className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -103,9 +104,9 @@ export default async function TrabajosPage({
               <option value="">Todos los estados</option>
               <option value="en-curso">En curso</option>
               <option value="entregados">Entregados</option>
-            </select>
+            </AutoSubmitSelect>
             <Button type="submit" variant="secondary" size="sm">
-              Filtrar
+              Buscar
             </Button>
           </form>
         </CardContent>

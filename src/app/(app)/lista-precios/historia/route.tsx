@@ -55,7 +55,8 @@ function rowScale(count: number): number {
   if (count <= 8) return 1.1;
   return 1;
 }
-const BLUE = "#1a8bd6";
+/** Azul del logo (tono medio de su degradé). */
+const BLUE = "#0b7fc1";
 
 /** La palabra "Garantía" va en azul, como en la plantilla. */
 function Warranty({ text }: { text: string }) {
@@ -145,7 +146,7 @@ export async function POST(request: Request) {
                 <div style={{ display: "flex", flexDirection: "column", maxWidth: 680 }}>
                   <div style={{ fontSize: Math.round(38 * k), fontWeight: 800, fontStyle: "italic", lineHeight: 1.2 }}>{it.model}</div>
                   {it.detail && (
-                    <div style={{ fontSize: Math.round(27 * Math.min(k, 1.2)), fontWeight: 600, color: MUTED }}>{it.detail}</div>
+                    <div style={{ fontSize: Math.round(27 * Math.min(k, 1.2)), fontWeight: 700, color: BLUE }}>{it.detail}</div>
                   )}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>

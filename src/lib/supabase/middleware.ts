@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /**
  * Refresca la sesión de Supabase en cada request y redirige a /login si no
- * hay usuario autenticado. Se usa desde middleware.ts en la raíz del proyecto.
+ * hay usuario autenticado. Se usa desde src/proxy.ts (antes middleware.ts, renombrado en Next.js 16).
  */
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });

@@ -19,7 +19,7 @@ export async function createClient() {
             );
           } catch {
             // setAll llamado desde un Server Component — ignorable si hay
-            // middleware refrescando la sesión.
+            // proxy refrescando la sesión.
           }
         },
       },

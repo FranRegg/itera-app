@@ -12,8 +12,8 @@ import { createClient } from "@/lib/supabase/client";
  * basado en `token_hash` (/auth/confirm). Esos mails siguen usando el link
  * "implícito" de Supabase: verifican el token en el dominio de Supabase y
  * redirigen acá con `#access_token=...&type=invite` en el hash de la URL.
- * El hash nunca llega al servidor (por eso el middleware no lo puede ver,
- * y por eso esta página existe fuera de la protección del middleware): lo
+ * El hash nunca llega al servidor (por eso el proxy no lo puede ver,
+ * y por eso esta página existe fuera de la protección del proxy): lo
  * leemos acá, del lado del cliente, y fijamos la sesión antes de mandar al
  * usuario a elegir su contraseña.
  */

@@ -7,7 +7,7 @@ import { parsePriceList, type PriceListItem } from "@/lib/price-list/items";
 const MODEL = "gemini-2.5-flash";
 
 const PROMPT = `Esta imagen es una lista de equipos (celulares, en general iPhone usados) de un proveedor
-argentino, con su precio de costo. Devolvé una fila por equipo, en el mismo orden:
+argentino (usados o sellados), con su precio de costo. Devolvé una fila por equipo, en el mismo orden:
 - model: el modelo tal cual ("iPhone 13", "iPhone 17 Pro Max"), sin emojis.
 - storage: almacenamiento ("128GB").
 - battery: porcentaje de batería como número (87), o null si no figura.

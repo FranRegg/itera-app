@@ -4,6 +4,7 @@ import { readPriceList } from "@/lib/ai/gemini/read-price-list";
 import { listCompetitorPrices } from "@/lib/services/competitors";
 import { getTodayPricingDollar } from "@/lib/services/pricing-dollar";
 import type { PriceListItem } from "@/lib/price-list/items";
+import type { ListKind } from "@/lib/price-list/story";
 import type { CompetitorStore } from "@/lib/supabase/types";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -21,9 +22,10 @@ export type ReadPriceListResult =
     }
   | { ok: false; error: string };
 
-/** Lee la foto de la lista con IA y trae los usados de la competencia y el dólar de precios. */
+/** Lee la foto de la lista con IA y trae la competencia (usados o nuevos, según la lista) y el dólar de precios. */
 export async function readPriceListAction(formData: FormData): Promise<ReadPriceListResult> {
   const file = formData.get("image");
+  const kind: ListKind = formData.get("kind") === "new" ? "new" : "used";
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "Elegí una imagen de la lista." };
   if (!TYPES.includes(file.type)) return { ok: false, error: "La imagen tiene que ser JPG, PNG o WebP." };
   if (file.size > MAX_BYTES) return { ok: false, error: "La imagen pesa más de 10 MB." };
@@ -32,7 +34,7 @@ export async function readPriceListAction(formData: FormData): Promise<ReadPrice
     const data = Buffer.from(await file.arrayBuffer()).toString("base64");
     const [items, offers, pricing] = await Promise.all([
       readPriceList({ mimeType: file.type, data }),
-      listCompetitorPrices("used").catch((err) => {
+      listCompetitorPrices(kind).catch((err) => {
         console.error("[lista-precios] no se pudo leer la competencia:", err);
         return [];
       }),

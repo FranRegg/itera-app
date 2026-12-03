@@ -29,7 +29,7 @@ export function arsPrice(usd: number, dollar: number, rounding = 1000): number {
 
 type Offer = { store: CompetitorStore; key: string; name: string; price_usd: number };
 
-/** Usado más barato de la competencia con el mismo modelo y almacenamiento (solo iPhone). */
+/** Oferta más barata de la competencia con el mismo modelo y almacenamiento (solo iPhone). */
 export function competitorForItem(
   item: { model: string; storage: string | null },
   offers: Offer[],

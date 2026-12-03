@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseStoryPage, storyPages } from "./story";
+import { parseStoryPage, STORY_DEFAULTS, storyPages } from "./story";
+
+describe("STORY_DEFAULTS", () => {
+  it("solo los sellados llevan la garantía oficial", () => {
+    expect(STORY_DEFAULTS.new.warranty).toContain("Garantía Oficial Apple");
+    expect(STORY_DEFAULTS.used.warranty).toBe("");
+    expect(STORY_DEFAULTS.new.subtitle).toBe("Sellados");
+  });
+});
 
 const item = (n: number) => ({
   model: `iPhone ${n}`,

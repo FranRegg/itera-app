@@ -4,8 +4,14 @@ import { arsPrice } from "./pricing";
 export const STORY_ROWS = 10;
 export const MAX_STORY_ROWS = 12;
 export const DEFAULT_STORY_TITLE = "iPhones";
-export const DEFAULT_STORY_SUBTITLE = "Disponibles";
-export const DEFAULT_STORY_WARRANTY = "1 Año de Garantía Oficial Apple";
+/** Tipo de lista: usados o sellados (nuevos). */
+export type ListKind = "used" | "new";
+
+/** Subtítulo y garantía por defecto según el tipo de lista (los usados no tienen garantía oficial). */
+export const STORY_DEFAULTS: Record<ListKind, { subtitle: string; warranty: string }> = {
+  used: { subtitle: "Usados", warranty: "" },
+  new: { subtitle: "Sellados", warranty: "1 Año de Garantía Oficial Apple" },
+};
 
 export type StoryRow = { model: string; detail: string; usd: string; ars: string | null };
 export type StoryPage = {

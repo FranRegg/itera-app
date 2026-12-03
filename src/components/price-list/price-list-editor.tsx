@@ -12,10 +12,10 @@ import { readPriceListAction, type CompetitorOfferLite } from "@/app/(app)/lista
 import type { PriceListItem } from "@/lib/price-list/items";
 import { arsPrice, competitorForItem, suggestPrice } from "@/lib/price-list/pricing";
 import {
-  DEFAULT_STORY_SUBTITLE,
   DEFAULT_STORY_TITLE,
-  DEFAULT_STORY_WARRANTY,
+  STORY_DEFAULTS,
   storyPages,
+  type ListKind,
 } from "@/lib/price-list/story";
 import type { CompetitorStore } from "@/lib/supabase/types";
 
@@ -37,8 +37,10 @@ export function PriceListEditor({ today }: { today: string }) {
   const [dollar, setDollar] = useState<number | null>(null);
   const [rounding, setRounding] = useState(1000);
   const [title, setTitle] = useState(DEFAULT_STORY_TITLE);
-  const [subtitle, setSubtitle] = useState(DEFAULT_STORY_SUBTITLE);
-  const [warranty, setWarranty] = useState(DEFAULT_STORY_WARRANTY);
+  const [kind, setKind] = useState<ListKind>("used");
+  const [readKind, setReadKind] = useState<ListKind>("used");
+  const [subtitle, setSubtitle] = useState(STORY_DEFAULTS.used.subtitle);
+  const [warranty, setWarranty] = useState(STORY_DEFAULTS.used.warranty);
   const [error, setError] = useState<string | null>(null);
   const [stories, setStories] = useState<Story[]>([]);
   const [reading, startReading] = useTransition();
@@ -69,6 +71,7 @@ export function PriceListEditor({ today }: { today: string }) {
     setStories([]);
     const fd = new FormData();
     fd.append("image", file);
+    fd.append("kind", kind);
     startReading(async () => {
       const result = await readPriceListAction(fd);
       if (!result.ok) {
@@ -79,6 +82,9 @@ export function PriceListEditor({ today }: { today: string }) {
       setDollar(result.dollar);
       setRounding(result.rounding);
       setRows(priced(result.items, result.offers));
+      setReadKind(kind);
+      setSubtitle(STORY_DEFAULTS[kind].subtitle);
+      setWarranty(STORY_DEFAULTS[kind].warranty);
     });
   }
 
@@ -132,6 +138,25 @@ export function PriceListEditor({ today }: { today: string }) {
           <CardTitle>1. Foto de la lista</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">
+          <div className="flex overflow-hidden rounded-md border" role="radiogroup" aria-label="Tipo de lista">
+            {(
+              [
+                ["used", "Usados"],
+                ["new", "Sellados"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={kind === value}
+                onClick={() => setKind(value)}
+                className={`px-4 py-2 text-sm font-medium ${kind === value ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <Input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="max-w-sm" />
           <Button onClick={read} disabled={reading}>
             {reading ? <Loader2 className="animate-spin" /> : <Sparkles />}
@@ -154,7 +179,8 @@ export function PriceListEditor({ today }: { today: string }) {
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Tildá los equipos que van en la historia. Precio sugerido: 10 USD por debajo del usado más barato de la competencia, entre costo +20 y costo +30;
+              Tildá los equipos que van en la historia. Precio sugerido: 10 USD por debajo del más barato de la competencia
+              ({readKind === "new" ? "sellados" : "usados"}), entre costo +20 y costo +30;
               sin competencia, costo +25. Recalcular no toca los precios que cambiaste a mano.
               {dollar === null && " Hoy no hay dólar blue cargado: las historias salen sin precio en pesos."}
             </p>

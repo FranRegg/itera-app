@@ -125,10 +125,6 @@ export async function POST(request: Request) {
                 </div>
               </div>
             )}
-            <div style={{ display: "flex", fontSize: 24, color: MUTED, marginTop: 6 }}>
-              {page.date}
-              {page.pages > 1 ? `  ·  ${page.page} de ${page.pages}` : ""}
-            </div>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", marginTop: 20, flexGrow: 1, justifyContent: "center" }}>

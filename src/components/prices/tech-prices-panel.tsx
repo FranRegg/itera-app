@@ -1,0 +1,295 @@
+"use client";
+
+import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  readCompetitorsAction,
+  saveTechPricesAction,
+  type TechPriceChange,
+} from "@/app/(app)/precios/tech-actions";
+import type { CompetitorStore } from "@/lib/supabase/types";
+import type { StoreMatch } from "@/lib/tech-prices/match";
+import { STALE_DAYS } from "@/lib/tech-prices/group";
+
+
+export type TechPanelRow = {
+  id: string;
+  productId: number;
+  productName: string;
+  label: string;
+  price: number | null;
+  varies: boolean;
+  colors: { variationId: number; color: string; price: number | null }[];
+  days: number;
+  matches: Partial<Record<CompetitorStore, StoreMatch>>;
+  lowest: number | null;
+};
+
+export type StoreStatus = {
+  store: CompetitorStore;
+  label: string;
+  lastOkAt: string | null;
+  error: string | null;
+};
+
+const usd = (n: number | null) => (n === null ? "—" : `US$ ${n.toLocaleString("es-AR")}`);
+const date = new Intl.DateTimeFormat("es-AR", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: "America/Argentina/Buenos_Aires",
+});
+
+function parsePrice(text: string): number | null {
+  const t = text.trim().replace(/\./g, "").replace(",", ".");
+  if (t === "") return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n > 0 ? n : NaN;
+}
+
+export function TechPricesPanel({
+  rows,
+  stores,
+  dollar,
+  autoRead,
+}: {
+  rows: TechPanelRow[];
+  stores: StoreStatus[];
+  dollar: number | null;
+  autoRead: boolean;
+}) {
+  // Precio nuevo por fila (clave = id de fila) o por color (clave = "v<idVariante>").
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [reading, startReading] = useTransition();
+  const [saving, startSaving] = useTransition();
+  const [readMsg, setReadMsg] = useState<string | null>(null);
+  const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const started = useRef(false);
+
+  const read = useCallback(() => {
+    setReadMsg(null);
+    startReading(async () => {
+      try {
+        const result = await readCompetitorsAction();
+        const failed = result.filter((r) => !r.ok).length;
+        if (failed > 0) setReadMsg(`${failed} tienda(s) no se pudieron leer: mirá el detalle arriba.`);
+      } catch (err) {
+        console.error("[precios] error leyendo la competencia:", err);
+        setReadMsg("No se pudo leer la competencia.");
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    // El ref evita una segunda lectura (StrictMode monta dos veces en desarrollo).
+    if (autoRead && !started.current) {
+      started.current = true;
+      read();
+    }
+  }, [autoRead, read]);
+
+  const stale = rows.filter((r) => r.days > STALE_DAYS).length;
+
+  function collectChanges(): TechPriceChange[] | string {
+    const changes: TechPriceChange[] = [];
+    for (const r of rows) {
+      const rowPrice = parsePrice(edits[r.id] ?? "");
+      if (Number.isNaN(rowPrice)) return `Precio inválido en ${r.productName} · ${r.label}`;
+      if (rowPrice !== null) {
+        changes.push({ productId: r.productId, variationIds: r.colors.map((c) => c.variationId), price: rowPrice });
+        continue;
+      }
+      for (const c of r.colors) {
+        const p = parsePrice(edits[`v${c.variationId}`] ?? "");
+        if (Number.isNaN(p)) return `Precio inválido en ${r.productName} · ${r.label} · ${c.color}`;
+        if (p !== null) changes.push({ productId: r.productId, variationIds: [c.variationId], price: p });
+      }
+    }
+    return changes;
+  }
+
+  const pendingChanges = collectChanges();
+  const count = typeof pendingChanges === "string" ? 0 : pendingChanges.reduce((n, c) => n + c.variationIds.length, 0);
+
+  function save() {
+    const changes = collectChanges();
+    if (typeof changes === "string") {
+      setSaveMsg({ ok: false, text: changes });
+      return;
+    }
+    setSaveMsg(null);
+    startSaving(async () => {
+      try {
+        const { updated, errors } = await saveTechPricesAction(changes);
+        if (errors.length === 0) setEdits({});
+        setSaveMsg({
+          ok: errors.length === 0,
+          text: `${updated} variante(s) actualizada(s) en la web.${errors.length ? ` Errores: ${errors.join(" · ")}` : ""}`,
+        });
+      } catch (err) {
+        console.error("[precios] error subiendo precios:", err);
+        setSaveMsg({ ok: false, text: err instanceof Error ? err.message : "No se pudieron subir los precios." });
+      }
+    });
+  }
+
+  const setEdit = (key: string, value: string) => setEdits((e) => ({ ...e, [key]: value }));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1 text-sm">
+          {stale > 0 ? (
+            <p className="font-medium text-amber-700">
+              {stale} precio(s) sin revisar hace más de {STALE_DAYS} días
+            </p>
+          ) : (
+            <p className="text-emerald-700">Todos los precios se revisaron en los últimos {STALE_DAYS} días.</p>
+          )}
+          {dollar !== null && (
+            <p className="text-muted-foreground">
+              Dólar de hoy (blue + ajuste): ${dollar.toLocaleString("es-AR")}
+            </p>
+          )}
+          <ul className="text-xs text-muted-foreground">
+            {stores.map((s) => (
+              <li key={s.store}>
+                {s.label}: {s.lastOkAt ? `leído ${date.format(new Date(s.lastOkAt))}` : "sin leer todavía"}
+                {s.error && <span className="text-destructive"> · no se pudo leer la última vez ({s.error})</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex flex-col items-end gap-1">
+          <Button variant="outline" onClick={read} disabled={reading}>
+            <RefreshCw className={reading ? "animate-spin" : ""} />
+            {reading ? "Leyendo competencia…" : "Actualizar competencia"}
+          </Button>
+          {readMsg && <span className="text-xs text-destructive">{readMsg}</span>}
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-lg border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Producto</TableHead>
+              <TableHead className="text-right">Tu precio</TableHead>
+              {stores.map((s) => (
+                <TableHead key={s.store} className="text-right">
+                  {s.label}
+                </TableHead>
+              ))}
+              <TableHead className="text-right">Más bajo</TableHead>
+              <TableHead className="text-right">Sin revisar</TableHead>
+              <TableHead className="w-32">Precio nuevo</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={stores.length + 5} className="py-6 text-center text-muted-foreground">
+                  No hay productos de tecnología con variantes en la web.
+                </TableCell>
+              </TableRow>
+            )}
+            {rows.map((r) => {
+              const isStale = r.days > STALE_DAYS;
+              const expanded = open[r.id] ?? false;
+              const cheaper = r.lowest !== null && r.price !== null && r.lowest < r.price;
+              return (
+                <Fragment key={r.id}>
+                  <TableRow className={isStale ? "bg-amber-50/60" : ""}>
+                    <TableCell>
+                      <div className="font-medium">{r.productName}</div>
+                      <div className="text-xs text-muted-foreground">{r.label}</div>
+                    </TableCell>
+                    <TableCell className="text-right whitespace-nowrap">
+                      {r.varies ? (
+                        <button
+                          type="button"
+                          onClick={() => setOpen((o) => ({ ...o, [r.id]: !expanded }))}
+                          className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                        >
+                          {expanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+                          varía por color
+                        </button>
+                      ) : (
+                        usd(r.price)
+                      )}
+                    </TableCell>
+                    {stores.map((s) => {
+                      const m = r.matches[s.store];
+                      return (
+                        <TableCell key={s.store} className="text-right whitespace-nowrap" title={m?.name}>
+                          {m ? usd(m.priceUsd) : "—"}
+                        </TableCell>
+                      );
+                    })}
+                    <TableCell className={`text-right whitespace-nowrap font-medium ${cheaper ? "text-destructive" : ""}`}>
+                      {usd(r.lowest)}
+                    </TableCell>
+                    <TableCell className={`text-right whitespace-nowrap ${isStale ? "font-medium text-amber-700" : ""}`}>
+                      {r.days} {r.days === 1 ? "día" : "días"}
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        inputMode="decimal"
+                        placeholder={r.varies ? "todos" : ""}
+                        value={edits[r.id] ?? ""}
+                        onChange={(e) => setEdit(r.id, e.target.value)}
+                        className="h-8"
+                        aria-label={`Precio nuevo ${r.productName} ${r.label}`}
+                      />
+                    </TableCell>
+                  </TableRow>
+                  {r.varies &&
+                    expanded &&
+                    r.colors.map((c) => (
+                      <TableRow key={c.variationId} className="bg-muted/30 text-sm">
+                        <TableCell className="pl-8 text-muted-foreground">{c.color}</TableCell>
+                        <TableCell className="text-right whitespace-nowrap">{usd(c.price)}</TableCell>
+                        <TableCell colSpan={stores.length + 2} />
+                        <TableCell>
+                          <Input
+                            inputMode="decimal"
+                            value={edits[`v${c.variationId}`] ?? ""}
+                            onChange={(e) => setEdit(`v${c.variationId}`, e.target.value)}
+                            disabled={(edits[r.id] ?? "").trim() !== ""}
+                            className="h-8"
+                            aria-label={`Precio nuevo ${r.productName} ${r.label} ${c.color}`}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                </Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={save} disabled={saving || count === 0}>
+          {saving ? "Subiendo…" : count > 0 ? `Subir cambios a la web (${count})` : "Subir cambios a la web"}
+        </Button>
+        {saveMsg && (
+          <span className={`text-sm ${saveMsg.ok ? "text-emerald-700" : "text-destructive"}`}>{saveMsg.text}</span>
+        )}
+        <span className="text-xs text-muted-foreground">
+          Pasá el mouse sobre un precio de la competencia para ver cómo lo llama esa tienda.
+        </span>
+      </div>
+    </div>
+  );
+}

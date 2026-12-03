@@ -94,3 +94,6 @@ export function groupVariations(
 export function daysSince(iso: string, now: Date = new Date()): number {
   return Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 86_400_000));
 }
+
+/** Un precio de tecnología se considera viejo después de estos días sin tocar. */
+export const STALE_DAYS = 7;

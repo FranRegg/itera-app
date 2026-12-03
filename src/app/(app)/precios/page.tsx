@@ -21,6 +21,8 @@ import { AddSourceForm } from "@/components/prices/add-source-form";
 import { PriceChecker } from "@/components/prices/price-checker";
 import { ProductArticleSelect } from "@/components/prices/product-article-select";
 import { DeleteSourceButton } from "@/components/prices/delete-source-button";
+import { TechPricesPanel } from "@/components/prices/tech-prices-panel";
+import { getTechPricesData } from "@/lib/services/tech-prices";
 
 const dateTime = new Intl.DateTimeFormat("es-AR", {
   dateStyle: "short",
@@ -33,12 +35,13 @@ function host(url: string): string {
 }
 
 export default async function PreciosPage() {
-  const [sources, articles, categories, settings, withoutCost] = await Promise.all([
+  const [sources, articles, categories, settings, withoutCost, tech] = await Promise.all([
     listTrackedSources(),
     listArticles(),
     listCategories(),
     getPricingSettings(),
     listArticlesWithoutCost(),
+    getTechPricesData(),
   ]);
   const marginCategories = categories.map((c) => ({
     id: c.id,
@@ -66,6 +69,14 @@ export default async function PreciosPage() {
         <TabsList>
           <TabsTrigger value="proveedores">Proveedores</TabsTrigger>
           <TabsTrigger value="margenes">Márgenes</TabsTrigger>
+          <TabsTrigger value="tecnologia">
+            Tecnología
+            {tech.stale > 0 && (
+              <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white">
+                {tech.stale}
+              </span>
+            )}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="proveedores" className="space-y-6">
 
@@ -242,6 +253,20 @@ export default async function PreciosPage() {
               </CardContent>
             </Card>
           )}
+        </TabsContent>
+        <TabsContent value="tecnologia" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Precios de tecnología (USD)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {tech.error ? (
+                <p className="text-sm text-destructive">{tech.error}</p>
+              ) : (
+                <TechPricesPanel rows={tech.rows} stores={tech.stores} dollar={tech.dollar} autoRead={tech.autoRead} />
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>

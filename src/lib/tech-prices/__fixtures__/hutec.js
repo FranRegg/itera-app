@@ -1,3 +1,4 @@
+/* eslint-disable */
 /* Recorte real de https://hutec.com.ar/productos.js (2026-12-03). No se ejecuta: se lee como texto. */
 const PRODUCTOS = [
 

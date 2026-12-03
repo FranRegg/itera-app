@@ -19,7 +19,9 @@ function offer(
 ): CompetitorOffer | null {
   const price = Number(priceUsd);
   if (storageGb === null || !Number.isFinite(price) || price <= 0) return null;
-  let { model, screen } = normalizeModel(family, rawName);
+  const normalized = normalizeModel(family, rawName);
+  let model = normalized.model;
+  const screen = normalized.screen;
   // El chip va en el modelo (como en tu web: "iPad Air M4") solo para iPad o chips M.
   const chip = extra.chip?.toLowerCase().trim();
   if (chip && (family === "ipad" || /^m\d/.test(chip)) && !model.includes(chip)) {

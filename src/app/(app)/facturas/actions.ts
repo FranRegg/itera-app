@@ -10,6 +10,7 @@ import {
   updateInvoice,
   updateInvoiceItem,
 } from "@/lib/services/invoices";
+import { recalculateAutoPrices } from "@/lib/services/pricing";
 
 export async function uploadInvoiceAction(formData: FormData) {
   const file = formData.get("file") as File | null;
@@ -59,6 +60,11 @@ export async function updateInvoiceItemAction(
 
 export async function confirmInvoiceAction(invoiceId: string) {
   await confirmInvoice(invoiceId);
+  await recalculateAutoPrices().catch((err) => {
+    // La factura ya quedó confirmada; el recálculo se reintenta mañana o a mano.
+    console.error("[facturas] falló el recálculo de precios:", err);
+  });
+  revalidatePath("/precios");
   revalidatePath(`/facturas/${invoiceId}`);
   revalidatePath("/facturas");
   revalidatePath("/stock");

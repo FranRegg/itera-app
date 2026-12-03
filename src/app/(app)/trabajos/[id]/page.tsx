@@ -11,6 +11,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { DeleteJobDialog } from "@/components/jobs/delete-job-dialog";
+import { DeleteJobPaymentButton } from "@/components/jobs/delete-job-payment-button";
+import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/finance/format";
 import { listAccounts } from "@/lib/services/finance";
 import { todayInArgentina } from "@/lib/dates";
@@ -65,11 +67,16 @@ export default async function TrabajoDetallePage({
             <JobStatusBadge status={job.status} />
           </div>
         </div>
-        <DeleteJobDialog
-          jobId={job.id}
-          description={job.description ?? "este trabajo"}
-          partsCount={partsCount}
-        />
+        <div className="flex gap-2">
+          <Button variant="outline" asChild>
+            <Link href={`/trabajos/${job.id}/editar`}>Editar</Link>
+          </Button>
+          <DeleteJobDialog
+            jobId={job.id}
+            description={job.description ?? "este trabajo"}
+            partsCount={partsCount}
+          />
+        </div>
       </div>
 
       <JobStatusControl jobId={job.id} status={job.status} pending={pending} />
@@ -137,12 +144,13 @@ export default async function TrabajoDetallePage({
                 <TableHead>Cuenta</TableHead>
                 <TableHead className="text-right">Monto</TableHead>
                 <TableHead className="text-right">Cotización</TableHead>
+                <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
               {job.payments.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
+                  <TableCell colSpan={5} className="py-6 text-center text-muted-foreground">
                     Sin cobros registrados en cuentas.
                   </TableCell>
                 </TableRow>
@@ -156,6 +164,12 @@ export default async function TrabajoDetallePage({
                   </TableCell>
                   <TableCell className="text-right">
                     {payment.currency === "USD" ? payment.exchange_rate : "—"}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <DeleteJobPaymentButton
+                      transactionId={payment.id}
+                      label={`${formatMoney(Number(payment.amount), payment.currency)} (${payment.account?.name ?? "cuenta"})`}
+                    />
                   </TableCell>
                 </TableRow>
               ))}

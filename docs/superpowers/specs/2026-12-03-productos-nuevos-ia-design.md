@@ -24,6 +24,10 @@ que el usuario revisa y crea en WooCommerce como borrador o publicado.
   (`D_NQ_NP_2X_…-F.webp`); no se automatiza esa práctica.
 - **Datos técnicos:** Gemini los busca en Google; se muestran las fuentes y el usuario revisa
   antes de publicar. La IA nunca publica sola.
+- **Actualización (2026-12-03):** la búsqueda en Google de Gemini da 429 en el plan gratuito
+  del usuario; leer una página (`urlContext`) sí funciona. Decisión: campo opcional "Link de la
+  ficha técnica". Con link, Gemini lee esa página; sin link, intenta la búsqueda y, si el plan
+  no la permite, pide el link. Si se activa la facturación, la búsqueda anda sin cambios.
 - **Precios:** cada configuración viene precargada con el más bajo de la competencia (datos de
   la etapa 2), con el detalle por tienda; editable; vacío si nadie la tiene.
 

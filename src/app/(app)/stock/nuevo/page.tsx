@@ -26,10 +26,31 @@ export default async function NuevoArticuloPage() {
                 <Input id="sku" name="sku" />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="unit">Unidad</Label>
-                <Input id="unit" name="unit" defaultValue="unidad" />
+                <Label htmlFor="quantity">Cantidad comprada</Label>
+                <Input id="quantity" name="quantity" type="number" min={0} step={1} defaultValue={0} />
               </div>
             </div>
+            <div className="grid grid-cols-[1fr_auto] gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="unit_price">Precio de compra (por unidad)</Label>
+                <Input id="unit_price" name="unit_price" inputMode="decimal" placeholder="Ej: 20 o 2707,50" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="currency">Moneda</Label>
+                <select
+                  id="currency"
+                  name="currency"
+                  defaultValue="ARS"
+                  className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                >
+                  <option value="ARS">ARS</option>
+                  <option value="USD">USD</option>
+                </select>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Si cargás cantidad, se registra la compra: suma al stock y queda como último costo.
+            </p>
             <div className="space-y-2">
               <Label htmlFor="category_id">Categoría</Label>
               <select

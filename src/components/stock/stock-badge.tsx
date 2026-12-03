@@ -10,15 +10,13 @@ const COLORS: Record<StockLevel, string> = {
 export function StockBadge({
   actual,
   minimo,
-  unit,
 }: {
   actual: number;
   minimo: number;
-  unit: string;
 }) {
   return (
     <Badge variant="outline" className={COLORS[stockLevel(actual, minimo)]}>
-      {actual} {unit}
+      {actual}
     </Badge>
   );
 }

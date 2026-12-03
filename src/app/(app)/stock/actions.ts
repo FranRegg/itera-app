@@ -19,18 +19,33 @@ import {
 import { getWcProductCurrency, searchWcProducts } from "@/lib/woocommerce/search";
 import { publishArticle } from "@/lib/woocommerce/sync";
 import { recalculateAutoPrices } from "@/lib/services/pricing";
+import { parseInitialPurchase } from "@/lib/stock/initial-purchase";
 
 export async function createArticleAction(formData: FormData) {
   const name = String(formData.get("name") || "").trim();
   if (!name) throw new Error("El nombre es obligatorio");
+  // Validar la compra antes de crear nada, para no dejar un artículo a medias.
+  const purchase = parseInitialPurchase({
+    quantity: String(formData.get("quantity") ?? ""),
+    unitPrice: String(formData.get("unit_price") ?? ""),
+    currency: String(formData.get("currency") ?? "ARS"),
+  });
 
   const article = await createArticle({
     name,
     sku: (formData.get("sku") as string) || null,
     category_id: (formData.get("category_id") as string) || null,
-    unit: (formData.get("unit") as string) || "unidad",
+    unit: "unidad",
     stock_minimo: Number(formData.get("stock_minimo") || 0),
   });
+
+  if (purchase) {
+    await registerPurchase({ article_id: article.id, ...purchase, note: "Compra inicial al dar de alta" });
+    // Con costo nuevo, si la categoría tiene margen, el artículo ya sale con precio de venta.
+    await recalculateAutoPrices().catch((err) => {
+      console.error("[stock] falló el recálculo de precios tras el alta:", err);
+    });
+  }
 
   revalidatePath("/stock");
   redirect(`/stock/${article.id}`);
@@ -41,7 +56,6 @@ export async function updateArticleAction(id: string, formData: FormData) {
     name: String(formData.get("name") || "").trim(),
     sku: (formData.get("sku") as string) || null,
     category_id: (formData.get("category_id") as string) || null,
-    unit: (formData.get("unit") as string) || "unidad",
     stock_minimo: Number(formData.get("stock_minimo") || 0),
   });
   revalidatePath(`/stock/${id}`);
@@ -62,6 +76,10 @@ export async function registerPurchaseAction(articleId: string, formData: FormDa
     currency: formData.get("currency") as "ARS" | "USD",
     movement_date: (formData.get("movement_date") as string) || undefined,
     note: (formData.get("note") as string) || undefined,
+  });
+  // Cambió el último costo: actualizar el precio automático (si tiene margen).
+  await recalculateAutoPrices().catch((err) => {
+    console.error("[stock] falló el recálculo de precios tras la compra:", err);
   });
   revalidatePath(`/stock/${articleId}`);
   revalidatePath("/stock");

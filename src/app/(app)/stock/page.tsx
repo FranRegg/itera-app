@@ -109,7 +109,6 @@ export default async function StockPage({
                       <StockBadge
                         actual={article.stock_actual}
                         minimo={article.stock_minimo}
-                        unit={article.unit}
                       />
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">

@@ -86,7 +86,7 @@ export default async function ArticuloDetallePage({
             <p className="text-sm text-muted-foreground">Stock actual</p>
             <div className="flex items-center gap-2 pt-1">
               <span className="text-2xl font-semibold">
-                {article.stock_actual} {article.unit}
+                {article.stock_actual}
               </span>
               {isLow && <Badge variant="destructive">Bajo mínimo</Badge>}
             </div>

@@ -1,13 +1,15 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { Currency, Job, JobCost, JobPart } from "@/lib/supabase/types";
+import type { Currency, Job, JobCost, JobPart, JobStatus } from "@/lib/supabase/types";
 import type { JobPayload } from "@/lib/jobs/job-input";
+import type { AddPaymentPayload } from "@/lib/jobs/job-payments";
+import { OPEN_STATUSES, summarizeOpenJobs, type JobFilter } from "@/lib/jobs/job-status";
 
 /**
  * Trabajos ordenados del más reciente al más viejo. La búsqueda matchea
  * descripción, cliente u observaciones; la ciudad filtra exacto.
  */
-export async function listJobs(params?: { search?: string; city?: string }): Promise<Job[]> {
+export async function listJobs(params?: { search?: string; city?: string; status?: JobFilter }): Promise<Job[]> {
   const supabase = await createClient();
   let query = supabase
     .from("jobs")
@@ -26,6 +28,8 @@ export async function listJobs(params?: { search?: string; city?: string }): Pro
   if (params?.city) {
     query = query.eq("city", params.city);
   }
+  if (params?.status === "open") query = query.in("status", OPEN_STATUSES);
+  if (params?.status === "delivered") query = query.eq("status", "delivered");
 
   const { data, error } = await query;
   if (error) throw error;
@@ -46,6 +50,7 @@ export type JobPaymentDetail = {
   amount: number;
   currency: Currency;
   exchange_rate: number;
+  tx_date: string;
   account: { name: string } | null;
 };
 
@@ -73,7 +78,7 @@ export async function getJob(id: string): Promise<JobDetail | null> {
   const { data, error } = await supabase
     .from("jobs")
     .select(
-      "*, parts:job_parts(*, article:articles(id, name)), costs:job_costs(*), payments:transactions(id, amount, currency, exchange_rate, account:accounts(name))"
+      "*, parts:job_parts(*, article:articles(id, name)), costs:job_costs(*), payments:transactions(id, amount, currency, exchange_rate, tx_date, account:accounts(name))"
     )
     .eq("id", id)
     .maybeSingle();
@@ -85,5 +90,47 @@ export async function getJob(id: string): Promise<JobDetail | null> {
 export async function deleteJob(id: string): Promise<void> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("fn_delete_job", { p_job_id: id });
+  if (error) throw error;
+}
+
+/** Cantidad de trabajos en curso y lo que falta cobrar de ellos. */
+export async function openJobsSummary(): Promise<{ inProgress: number; ready: number; pendingArs: number }> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("status, agreed_price, total_charged")
+    .in("status", OPEN_STATUSES);
+  if (error) throw error;
+  return summarizeOpenJobs(
+    data.map((j) => ({
+      status: j.status as JobStatus,
+      agreed_price: j.agreed_price === null ? null : Number(j.agreed_price),
+      total_charged: Number(j.total_charged),
+    }))
+  );
+}
+
+/** Agrega un cobro: ingreso en la cuenta, total cobrado y mano de obra (en la base). */
+export async function addJobPayment(jobId: string, payment: AddPaymentPayload): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("fn_add_job_payment", {
+    p_job_id: jobId,
+    p_account_id: payment.account_id,
+    p_amount: payment.amount,
+    p_exchange_rate: payment.exchange_rate,
+    p_date: payment.tx_date,
+  });
+  if (error) throw error;
+}
+
+export async function updateJobStatus(jobId: string, status: JobStatus): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("jobs").update({ status }).eq("id", jobId);
+  if (error) throw error;
+}
+
+export async function updateAgreedPrice(jobId: string, agreedPrice: number | null): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("jobs").update({ agreed_price: agreedPrice }).eq("id", jobId);
   if (error) throw error;
 }

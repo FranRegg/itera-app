@@ -2,7 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createJob, deleteJob } from "@/lib/services/jobs";
+import {
+  addJobPayment,
+  createJob,
+  deleteJob,
+  updateAgreedPrice,
+  updateJobStatus,
+} from "@/lib/services/jobs";
+import { validateAddPayment, type AddPaymentInput } from "@/lib/jobs/job-payments";
+import { isJobStatus } from "@/lib/jobs/job-status";
+import type { JobStatus } from "@/lib/supabase/types";
 import { listAccounts } from "@/lib/services/finance";
 import { validateJobInput, type JobFormInput } from "@/lib/jobs/job-input";
 
@@ -34,4 +43,50 @@ export async function deleteJobAction(id: string) {
   revalidatePath("/trabajos");
   revalidatePath("/stock", "layout");
   revalidatePath("/finanzas");
+}
+
+function revalidateJob(id: string) {
+  revalidatePath("/trabajos");
+  revalidatePath(`/trabajos/${id}`);
+}
+
+export async function addJobPaymentAction(jobId: string, input: AddPaymentInput): Promise<{ errors: string[] }> {
+  const accounts = await listAccounts();
+  const result = validateAddPayment(input, accounts);
+  if (!result.ok) return { errors: result.errors };
+  try {
+    await addJobPayment(jobId, result.payment);
+  } catch (err) {
+    console.error("[trabajos] no se pudo agregar el cobro:", err);
+    return { errors: ["No se pudo guardar el cobro. Probá de nuevo."] };
+  }
+  revalidateJob(jobId);
+  revalidatePath("/finanzas");
+  return { errors: [] };
+}
+
+export async function setJobStatusAction(jobId: string, status: JobStatus): Promise<{ errors: string[] }> {
+  if (!isJobStatus(status)) return { errors: ["Estado inválido."] };
+  try {
+    await updateJobStatus(jobId, status);
+  } catch (err) {
+    console.error("[trabajos] no se pudo cambiar el estado:", err);
+    return { errors: ["No se pudo cambiar el estado. Probá de nuevo."] };
+  }
+  revalidateJob(jobId);
+  return { errors: [] };
+}
+
+export async function setAgreedPriceAction(jobId: string, agreedPrice: number | null): Promise<{ errors: string[] }> {
+  if (agreedPrice !== null && !(Number.isFinite(agreedPrice) && agreedPrice >= 0)) {
+    return { errors: ["El precio acordado no puede ser negativo."] };
+  }
+  try {
+    await updateAgreedPrice(jobId, agreedPrice);
+  } catch (err) {
+    console.error("[trabajos] no se pudo guardar el precio acordado:", err);
+    return { errors: ["No se pudo guardar el precio. Probá de nuevo."] };
+  }
+  revalidateJob(jobId);
+  return { errors: [] };
 }

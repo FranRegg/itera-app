@@ -1,6 +1,11 @@
+import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { listTrackedSources } from "@/lib/services/prices";
-import { listArticles } from "@/lib/services/stock";
+import { listArticles, listCategories } from "@/lib/services/stock";
+import { getPricingSettings, listArticlesWithoutCost } from "@/lib/services/pricing";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MarginsPanel } from "@/components/prices/margins-panel";
+import { CategorySuggestions } from "@/components/prices/category-suggestions";
 import { isCheckDue, priceIncreases, wasSeenInLastCheck } from "@/lib/prices/changes";
 import { formatMoney } from "@/lib/finance/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,7 +33,20 @@ function host(url: string): string {
 }
 
 export default async function PreciosPage() {
-  const [sources, articles] = await Promise.all([listTrackedSources(), listArticles()]);
+  const [sources, articles, categories, settings, withoutCost] = await Promise.all([
+    listTrackedSources(),
+    listArticles(),
+    listCategories(),
+    getPricingSettings(),
+    listArticlesWithoutCost(),
+  ]);
+  const marginCategories = categories.map((c) => ({
+    id: c.id,
+    name: c.name,
+    margin_pct: c.margin_pct,
+    articles: articles.filter((a) => a.category_id === c.id).length,
+  }));
+  const uncategorized = articles.filter((a) => a.category_id === null).length;
   const articleOptions = articles.map((a) => ({ id: a.id, name: a.name }));
   const increases = priceIncreases(sources.flatMap((s) => s.products));
   const lastChecks = sources.map((s) => s.last_checked_at);
@@ -37,12 +55,19 @@ export default async function PreciosPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Precios de proveedores"
+        title="Precios"
         description={
           lastCheck ? `Última revisión: ${dateTime.format(new Date(lastCheck))}` : "Todavía no se revisó nada."
         }
         actions={sources.length > 0 && <PriceChecker autoStart={isCheckDue(lastChecks)} />}
       />
+
+      <Tabs defaultValue="proveedores" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="proveedores">Proveedores</TabsTrigger>
+          <TabsTrigger value="margenes">Márgenes</TabsTrigger>
+        </TabsList>
+        <TabsContent value="proveedores" className="space-y-6">
 
       <Card>
         <CardHeader>
@@ -185,6 +210,40 @@ export default async function PreciosPage() {
           </CardContent>
         </Card>
       ))}
+        </TabsContent>
+        <TabsContent value="margenes" className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Márgenes de ganancia</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <MarginsPanel settings={settings} categories={marginCategories} />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Categorías</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <CategorySuggestions uncategorized={uncategorized} />
+            </CardContent>
+          </Card>
+          {withoutCost.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Con margen pero sin costo ({withoutCost.length})</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-1 text-sm">
+                {withoutCost.map((a) => (
+                  <Link key={a.id} href={`/stock/${a.id}`} className="block hover:text-primary">
+                    {a.name}
+                  </Link>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

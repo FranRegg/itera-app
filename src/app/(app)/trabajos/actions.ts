@@ -6,7 +6,10 @@ import {
   addJobPayment,
   createJob,
   deleteJob,
+  deleteJobPayment,
+  getJob,
   updateAgreedPrice,
+  updateJob,
   updateJobStatus,
 } from "@/lib/services/jobs";
 import { validateAddPayment, type AddPaymentInput } from "@/lib/jobs/job-payments";
@@ -88,5 +91,37 @@ export async function setAgreedPriceAction(jobId: string, agreedPrice: number | 
     return { errors: ["No se pudo guardar el precio. Probá de nuevo."] };
   }
   revalidateJob(jobId);
+  return { errors: [] };
+}
+
+export async function updateJobAction(jobId: string, input: JobFormInput): Promise<{ errors: string[] }> {
+  const job = await getJob(jobId);
+  if (!job) return { errors: ["El trabajo ya no existe."] };
+  const result = validateJobInput(input, [], { fixedTotal: Number(job.total_charged) });
+  if (!result.ok) return { errors: result.errors };
+
+  try {
+    await updateJob(jobId, result.payload);
+  } catch (err) {
+    console.error("[trabajos] no se pudo editar el trabajo:", err);
+    return { errors: ["No se pudieron guardar los cambios. Probá de nuevo."] };
+  }
+
+  revalidateJob(jobId);
+  revalidatePath("/stock", "layout");
+  revalidatePath("/finanzas");
+  redirect(`/trabajos/${jobId}`);
+}
+
+export async function deleteJobPaymentAction(transactionId: string): Promise<{ errors: string[] }> {
+  let jobId: string;
+  try {
+    jobId = await deleteJobPayment(transactionId);
+  } catch (err) {
+    console.error("[trabajos] no se pudo borrar el cobro:", err);
+    return { errors: ["No se pudo borrar el cobro. Probá de nuevo."] };
+  }
+  revalidateJob(jobId);
+  revalidatePath("/finanzas");
   return { errors: [] };
 }

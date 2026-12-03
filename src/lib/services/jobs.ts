@@ -134,3 +134,23 @@ export async function updateAgreedPrice(jobId: string, agreedPrice: number | nul
   const { error } = await supabase.from("jobs").update({ agreed_price: agreedPrice }).eq("id", jobId);
   if (error) throw error;
 }
+
+/** Reemplaza datos, repuestos y costos del trabajo; el stock se ajusta en la base. */
+export async function updateJob(jobId: string, payload: JobPayload): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("fn_update_job", {
+    p_job_id: jobId,
+    p_job: payload.job,
+    p_parts: payload.parts,
+    p_costs: payload.costs,
+  });
+  if (error) throw error;
+}
+
+/** Borra un cobro del trabajo y devuelve el id del trabajo. */
+export async function deleteJobPayment(transactionId: string): Promise<string> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("fn_delete_job_payment", { p_transaction_id: transactionId });
+  if (error) throw error;
+  return data as string;
+}

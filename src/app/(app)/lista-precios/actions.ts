@@ -18,6 +18,7 @@ export type ReadPriceListResult =
       items: PriceListItem[];
       offers: CompetitorOfferLite[];
       dollar: number | null;
+      blueSell: number | null;
       rounding: number;
     }
   | { ok: false; error: string };
@@ -46,6 +47,7 @@ export async function readPriceListAction(formData: FormData): Promise<ReadPrice
       items,
       offers: offers.map((o) => ({ store: o.store, key: o.key, name: o.name, price_usd: o.price_usd })),
       dollar: pricing?.dollar ?? null,
+      blueSell: pricing?.blueSell ?? null,
       rounding: pricing?.rounding ?? 1000,
     };
   } catch (err) {

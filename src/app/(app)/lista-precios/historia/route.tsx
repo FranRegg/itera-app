@@ -43,7 +43,18 @@ function loadAssets(): Promise<Assets> {
 }
 
 const INK = "#0f172a";
-const MUTED = "#475569";
+const MUTED = "#1e293b";
+/** Halo blanco detrás del texto para que se lea sobre la foto. */
+const HALO = "0 0 14px rgba(255,255,255,0.95), 0 0 4px rgba(255,255,255,0.9)";
+
+/** Con pocos equipos las filas se agrandan. */
+function rowScale(count: number): number {
+  if (count <= 3) return 1.6;
+  if (count <= 5) return 1.4;
+  if (count <= 7) return 1.2;
+  if (count <= 8) return 1.1;
+  return 1;
+}
 const BLUE = "#1a8bd6";
 
 /** La palabra "Garantía" va en azul, como en la plantilla. */
@@ -71,6 +82,7 @@ export async function POST(request: Request) {
   const page = parseStoryPage(await request.json().catch(() => null));
   if (!page) return new Response("Datos inválidos", { status: 400 });
   const { bg, logo, fonts } = await loadAssets();
+  const k = rowScale(page.items.length);
 
   return new ImageResponse(
     (
@@ -85,6 +97,7 @@ export async function POST(request: Request) {
             height: "100%",
             padding: "96px 80px 90px",
             color: INK,
+            textShadow: HALO,
           }}
         >
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
@@ -125,17 +138,21 @@ export async function POST(request: Request) {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  padding: "10px 0",
-                  borderTop: i === 0 ? "none" : "2px solid rgba(15,23,42,0.12)",
+                  padding: `${Math.round(12 * k)}px 0`,
+                  borderTop: i === 0 ? "none" : "2px solid rgba(15,23,42,0.25)",
                 }}
               >
-                <div style={{ display: "flex", flexDirection: "column", maxWidth: 620 }}>
-                  <div style={{ fontSize: 36, fontWeight: 700, lineHeight: 1.2 }}>{it.model}</div>
-                  {it.detail && <div style={{ fontSize: 25, color: MUTED }}>{it.detail}</div>}
+                <div style={{ display: "flex", flexDirection: "column", maxWidth: 680 }}>
+                  <div style={{ fontSize: Math.round(38 * k), fontWeight: 800, fontStyle: "italic", lineHeight: 1.2 }}>{it.model}</div>
+                  {it.detail && (
+                    <div style={{ fontSize: Math.round(27 * Math.min(k, 1.2)), fontWeight: 600, color: MUTED }}>{it.detail}</div>
+                  )}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-                  <div style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.2 }}>{it.usd}</div>
-                  {it.ars && <div style={{ fontSize: 25, color: MUTED }}>{it.ars}</div>}
+                  <div style={{ fontSize: Math.round(44 * k), fontWeight: 800, fontStyle: "italic", lineHeight: 1.2 }}>{it.usd}</div>
+                  {it.ars && (
+                    <div style={{ fontSize: Math.round(27 * k), fontWeight: 600, color: MUTED }}>{it.ars}</div>
+                  )}
                 </div>
               </div>
             ))}

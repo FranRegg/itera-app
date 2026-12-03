@@ -35,6 +35,7 @@ export function PriceListEditor({ today }: { today: string }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [offers, setOffers] = useState<CompetitorOfferLite[]>([]);
   const [dollar, setDollar] = useState<number | null>(null);
+  const [blueSell, setBlueSell] = useState<number | null>(null);
   const [rounding, setRounding] = useState(1000);
   const [title, setTitle] = useState(DEFAULT_STORY_TITLE);
   const [kind, setKind] = useState<ListKind>("used");
@@ -80,6 +81,7 @@ export function PriceListEditor({ today }: { today: string }) {
       }
       setOffers(result.offers);
       setDollar(result.dollar);
+      setBlueSell(result.blueSell);
       setRounding(result.rounding);
       setRows(priced(result.items, result.offers));
       setReadKind(kind);
@@ -182,7 +184,11 @@ export function PriceListEditor({ today }: { today: string }) {
               Tildá los equipos que van en la historia. Precio sugerido: 10 USD por debajo del más barato de la competencia
               ({readKind === "new" ? "sellados" : "usados"}), entre costo +20 y costo +30;
               sin competencia, costo +25. Recalcular no toca los precios que cambiaste a mano.
-              {dollar === null && " Hoy no hay dólar blue cargado: las historias salen sin precio en pesos."}
+              {dollar === null
+                ? " Hoy no hay dólar blue cargado: las historias salen sin precio en pesos."
+                : ` Pesos con el dólar de precios de la web: ${ars.format(dollar)}${
+                    blueSell !== null ? ` (blue venta ${ars.format(blueSell)} + ajuste ${ars.format(dollar - blueSell)})` : ""
+                  }, redondeado a $${rounding.toLocaleString("es-AR")}.`}
             </p>
             <div className="overflow-x-auto">
               <Table>

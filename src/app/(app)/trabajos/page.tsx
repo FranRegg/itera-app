@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { listJobCities, listJobs } from "@/lib/services/jobs";
+import { listJobCities, listJobs, openJobsSummary } from "@/lib/services/jobs";
+import { parseJobFilter, pendingBalance } from "@/lib/jobs/job-status";
+import { JobStatusBadge } from "@/components/jobs/job-status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -33,17 +35,19 @@ function formatDate(iso: string): string {
 export default async function TrabajosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; ciudad?: string }>;
+  searchParams: Promise<{ q?: string; ciudad?: string; estado?: string }>;
 }) {
-  const { q, ciudad } = await searchParams;
-  const [jobs, cities] = await Promise.all([
-    listJobs({ search: q, city: ciudad || undefined }),
+  const { q, ciudad, estado } = await searchParams;
+  const status = parseJobFilter(estado);
+  const [jobs, cities, summary] = await Promise.all([
+    listJobs({ search: q, city: ciudad || undefined, status }),
     listJobCities(),
+    openJobsSummary(),
   ]);
 
   const totalCharged = jobs.reduce((sum, j) => sum + Number(j.total_charged), 0);
   const totalLabor = jobs.reduce((sum, j) => sum + Number(j.labor_price), 0);
-  const filtered = Boolean(q || ciudad);
+  const filtered = Boolean(q || ciudad || status !== "all");
 
   return (
     <div className="space-y-6">
@@ -53,6 +57,16 @@ export default async function TrabajosPage({
           <p className="text-sm text-muted-foreground">
             {jobs.length} trabajos{filtered && " (filtrados)"} · Total cobrado {money(totalCharged)}
             {" · "}Mano de obra {money(totalLabor)}
+          </p>
+          <p className="text-sm">
+            En reparación: <span className="font-medium">{summary.inProgress}</span>
+            {" · "}Listos para retirar: <span className="font-medium">{summary.ready}</span>
+            {summary.pendingArs > 0 && (
+              <>
+                {" · "}Falta cobrar:{" "}
+                <span className="font-medium text-amber-700">{money(summary.pendingArs)}</span>
+              </>
+            )}
           </p>
         </div>
         <Button asChild>
@@ -81,6 +95,15 @@ export default async function TrabajosPage({
                 </option>
               ))}
             </select>
+            <select
+              name="estado"
+              defaultValue={estado ?? ""}
+              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="">Todos los estados</option>
+              <option value="en-curso">En curso</option>
+              <option value="entregados">Entregados</option>
+            </select>
             <Button type="submit" variant="secondary" size="sm">
               Filtrar
             </Button>
@@ -95,6 +118,7 @@ export default async function TrabajosPage({
               <TableRow>
                 <TableHead>Fecha</TableHead>
                 <TableHead>Trabajo</TableHead>
+                <TableHead>Estado</TableHead>
                 <TableHead>Cliente</TableHead>
                 <TableHead>Ciudad</TableHead>
                 <TableHead className="text-right">Dólar compra</TableHead>
@@ -107,7 +131,7 @@ export default async function TrabajosPage({
             <TableBody>
               {jobs.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
+                  <TableCell colSpan={10}className="py-10 text-center text-muted-foreground">
                     {filtered
                       ? "No hay trabajos que coincidan con el filtro."
                       : "Todavía no hay trabajos. Cargá uno con \"Nuevo trabajo\" o importalos desde Importar Excel."}
@@ -129,6 +153,9 @@ export default async function TrabajosPage({
                       </div>
                     )}
                   </TableCell>
+                  <TableCell>
+                    <JobStatusBadge status={job.status} />
+                  </TableCell>
                   <TableCell>{job.client_name ?? "—"}</TableCell>
                   <TableCell className="text-muted-foreground">{job.city ?? "—"}</TableCell>
                   <TableCell className="text-right text-muted-foreground">
@@ -145,6 +172,15 @@ export default async function TrabajosPage({
                   </TableCell>
                   <TableCell className="text-right font-medium whitespace-nowrap">
                     {money(job.total_charged)}
+                    {(() => {
+                      const pending = pendingBalance(
+                        job.agreed_price === null ? null : Number(job.agreed_price),
+                        Number(job.total_charged)
+                      );
+                      return pending ? (
+                        <div className="text-xs font-normal text-amber-700">Falta {money(pending)}</div>
+                      ) : null;
+                    })()}
                   </TableCell>
                 </TableRow>
               ))}

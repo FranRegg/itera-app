@@ -73,6 +73,8 @@ async function getLastKnownRateOrFallback(
     source: "fallback",
     usd_ars_buy: 1000,
     usd_ars_sell: 1000,
+    blue_buy: null,
+    blue_sell: null,
     is_manual: true,
     created_at: new Date().toISOString(),
   };

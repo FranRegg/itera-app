@@ -9,6 +9,7 @@ export type Category = {
   name: string;
   slug: string;
   sort_order: number;
+  margin_pct: number | null;
   created_at: string;
 };
 
@@ -31,6 +32,7 @@ export type Article = {
   sku: string | null;
   name: string;
   category_id: string | null;
+  margin_pct: number | null;
   unit: string;
   stock_actual: number;
   stock_minimo: number;
@@ -79,6 +81,8 @@ export type ExchangeRate = {
   source: string;
   usd_ars_buy: number;
   usd_ars_sell: number;
+  blue_buy: number | null;
+  blue_sell: number | null;
   is_manual: boolean;
   created_at: string;
 };
@@ -244,4 +248,23 @@ export type PriceReading = {
   price: number;
   currency: Currency;
   read_at: string;
+};
+
+export type PricingRunSummary = {
+  ok: boolean;
+  error: string | null;
+  blue_sell: number | null;
+  dollar_used: number | null;
+  recalculated: number;
+  changed: number;
+  published: number;
+  publish_errors: number;
+};
+
+export type PricingSettings = {
+  id: true;
+  blue_offset: number;
+  rounding: number;
+  last_run_at: string | null;
+  last_run_summary: PricingRunSummary | null;
 };

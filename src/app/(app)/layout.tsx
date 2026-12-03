@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { SyncStatusProvider } from "@/components/layout/sync-status-context";
 import { HeaderLogo } from "@/components/layout/header-logo";
 import { MainNav } from "@/components/layout/main-nav";
+import { AutoPriceRunner } from "@/components/layout/auto-price-runner";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -11,6 +12,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <SyncStatusProvider>
+      <AutoPriceRunner />
       <div className="min-h-screen bg-background">
         <header className="border-b bg-card">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">

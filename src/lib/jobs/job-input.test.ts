@@ -18,6 +18,8 @@ const base: JobFormInput = {
   parts: [],
   costs: [],
   payments: [{ accountId: "ars", amount: 50000, rate: null }],
+  status: "in_progress",
+  agreedPrice: null,
 };
 
 describe("validateJobInput", () => {
@@ -36,6 +38,9 @@ describe("validateJobInput", () => {
       total_charged: 50000,
       labor_price: 50000,
       historical_materials_cost: 0,
+      status: "in_progress",
+      agreed_price: null,
+      labor_is_manual: false,
     });
     expect(result.payload.parts).toEqual([]);
     expect(result.payload.costs).toEqual([]);
@@ -160,5 +165,28 @@ describe("validateJobInput", () => {
       accounts
     );
     expect(result.ok && result.payload.parts[0].unit_cost_usd).toBeNull();
+  });
+
+  it("guarda estado, precio acordado y si la mano de obra es manual", () => {
+    const result = validateJobInput(
+      { ...base, status: "delivered", agreedPrice: 80000, manualLabor: 30000 },
+      accounts
+    );
+    expect(result.ok && result.payload.job).toMatchObject({
+      status: "delivered",
+      agreed_price: 80000,
+      labor_is_manual: true,
+      labor_price: 30000,
+    });
+  });
+
+  it("rechaza estado inválido y precio acordado negativo", () => {
+    const result = validateJobInput(
+      { ...base, status: "cancelled" as never, agreedPrice: -1 },
+      accounts
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual(["Elegí el estado del trabajo.", "El precio acordado no puede ser negativo."]);
   });
 });

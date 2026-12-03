@@ -1,4 +1,5 @@
-import type { Currency } from "@/lib/supabase/types";
+import type { Currency, JobStatus } from "@/lib/supabase/types";
+import { isJobStatus } from "./job-status";
 import { computeJobTotals } from "./job-totals";
 import {
   paymentsTotalArs,
@@ -29,6 +30,8 @@ export type JobFormInput = {
   parts: JobPartInput[];
   costs: JobCostInput[];
   payments: JobPaymentInput[];
+  status: JobStatus;
+  agreedPrice: number | null;
 };
 
 /** Argumentos de fn_create_job (claves = columnas de la base). */
@@ -44,6 +47,9 @@ export type JobPayload = {
     total_charged: number;
     labor_price: number;
     historical_materials_cost: number;
+    status: JobStatus;
+    agreed_price: number | null;
+    labor_is_manual: boolean;
   };
   parts: {
     article_id: string;
@@ -85,6 +91,10 @@ export function validateJobInput(input: JobFormInput, accounts: PaymentAccount[]
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.jobDate)) errors.push("La fecha es obligatoria.");
   const description = input.description.trim();
   if (!description) errors.push("Describí el trabajo.");
+  if (!isJobStatus(input.status)) errors.push("Elegí el estado del trabajo.");
+  if (input.agreedPrice !== null && !isNonNegative(input.agreedPrice)) {
+    errors.push("El precio acordado no puede ser negativo.");
+  }
 
   for (const rate of [input.dolarCompra, input.dolarVenta]) {
     if (rate !== null && !(Number.isFinite(rate) && rate > 0)) {
@@ -141,6 +151,9 @@ export function validateJobInput(input: JobFormInput, accounts: PaymentAccount[]
         total_charged: total,
         labor_price: totals.manoDeObra,
         historical_materials_cost: totals.insumos,
+        status: input.status,
+        agreed_price: input.agreedPrice,
+        labor_is_manual: input.manualLabor !== null,
       },
       parts: input.parts.map((part) => ({
         article_id: part.articleId,

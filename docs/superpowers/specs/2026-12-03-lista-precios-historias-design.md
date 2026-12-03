@@ -39,7 +39,7 @@ de la plantilla de Canva.
 - Gemini `gemini-2.5-flash` lee imágenes en el plan gratuito del usuario (ya se usa para
   facturas y fotos).
 - `ImageResponse` (`next/og`): JSX + flexbox → PNG; límite 500 KB de bundle; fuentes
-  ttf/otf/woff; emoji por CDN (se evita: el 🔥 se dibuja con SVG).
+  ttf/otf/woff; sin emojis.
 
 ## Datos (migración `0017_competencia_usados.sql`)
 
@@ -85,7 +85,7 @@ iPad, MacBook; otros quedan sin competencia → +25).
   `src/assets/story-bg.jpg` y leída del disco como data URL. Logo `public/logo.png` (reducido).
 - Arriba: logo, título y fecha. Filas: tarjetas blancas semitransparentes, esquinas
   redondeadas; izquierda modelo (negrita) y "128GB · Batería 87% · Negro"; derecha "US$ 330"
-  grande y "$573.000"; destacados con borde naranja y 🔥 dibujado.
+  grande y "$573.000"; destacados solo con borde naranja (sin ícono de fuego, pedido del usuario).
 - Abajo: WhatsApp 341 305-5256 · @itera.soft · iterarg.com.
 - Fuente: Geist (ttf) incluida en `src/assets/fonts/`.
 - Datos de entrada validados en el servidor (máx. 12 filas, textos recortados).

@@ -21,6 +21,10 @@ import { JobStatusBadge } from "@/components/jobs/job-status-badge";
 import { JobStatusControl } from "@/components/jobs/job-status-control";
 import { AgreedPriceForm } from "@/components/jobs/agreed-price-form";
 import { AddJobPaymentDialog } from "@/components/jobs/add-job-payment-dialog";
+import { UnlockCode } from "@/components/jobs/unlock-code";
+import { intakeLines, normalizeIntake } from "@/lib/jobs/intake";
+import { PART_TYPE_LABELS } from "@/lib/jobs/warranty";
+import { Printer } from "lucide-react";
 
 const ars = new Intl.NumberFormat("es-AR", {
   style: "currency",
@@ -57,6 +61,7 @@ export default async function TrabajoDetallePage({
           <Link href="/trabajos" className="text-sm text-muted-foreground hover:underline">
             ← Trabajos
           </Link>
+          <div className="text-sm font-medium text-primary">Trabajo N° {job.job_number}</div>
           <h1 className="text-2xl font-semibold">{job.description ?? "Trabajo"}</h1>
           <p className="text-sm text-muted-foreground">
             {formatDate(job.job_date)}
@@ -67,7 +72,21 @@ export default async function TrabajoDetallePage({
             <JobStatusBadge status={job.status} />
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <a href={`/imprimir/trabajos/${job.id}/recepcion`} target="_blank" rel="noreferrer">
+              <Printer />
+              Imprimir recepción
+            </a>
+          </Button>
+          {job.status === "delivered" && (
+            <Button variant="outline" asChild>
+              <a href={`/imprimir/trabajos/${job.id}/garantia`} target="_blank" rel="noreferrer">
+                <Printer />
+                Imprimir garantía
+              </a>
+            </Button>
+          )}
           <Button variant="outline" asChild>
             <Link href={`/trabajos/${job.id}/editar`}>Editar</Link>
           </Button>
@@ -82,6 +101,36 @@ export default async function TrabajoDetallePage({
       <JobStatusControl jobId={job.id} status={job.status} pending={pending} />
 
       {job.notes && <p className="text-sm">{job.notes}</p>}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Equipo y recepción</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-x-8 gap-y-1.5 text-sm sm:grid-cols-2">
+          {[
+            ["Teléfono", job.client_phone],
+            ["Equipo", [job.device_type, job.device_model].filter(Boolean).join(" ") || null],
+            ["IMEI", job.imei],
+            ["Repuesto", job.part_type ? PART_TYPE_LABELS[job.part_type] : null],
+            ["Entregado", job.delivered_at ? formatDate(job.delivered_at) : null],
+            ["Garantía hasta", job.warranty_until ? formatDate(job.warranty_until) : null],
+            ...intakeLines(normalizeIntake(job.intake)).map((l) => [l.label, l.value]),
+          ]
+            .filter(([, v]) => v)
+            .map(([label, value]) => (
+              <div key={label as string} className="flex gap-2">
+                <span className="text-muted-foreground">{label}:</span>
+                <span>{value}</span>
+              </div>
+            ))}
+          {job.unlock_code && (
+            <div className="flex gap-2">
+              <span className="text-muted-foreground">Código:</span>
+              <UnlockCode code={job.unlock_code} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card>

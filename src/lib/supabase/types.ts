@@ -139,6 +139,21 @@ export type InvoiceItem = {
 
 export type JobStatus = "in_progress" | "ready" | "delivered";
 
+export type PartType = "original" | "alternative" | "na";
+
+/** Control del estado del equipo al recibirlo (ver src/lib/jobs/intake.ts). */
+export type JobIntake = {
+  powersOn: boolean | null;
+  screen: "ok" | "scratched" | "broken" | null;
+  body: "ok" | "scratched" | "dented" | "broken" | null;
+  cameras: "ok" | "scratched" | "broken" | null;
+  failing: string[];
+  accessories: string[];
+  otherAccessories: string;
+  conditionNotes: string;
+  codeInformed: boolean;
+};
+
 export type Job = {
   id: string;
   job_date: string;
@@ -157,6 +172,12 @@ export type Job = {
   account_id: string | null;
   status: JobStatus;
   warranty_until: string | null;
+  job_number: number;
+  delivered_at: string | null;
+  part_type: PartType | null;
+  intake: JobIntake | null;
+  /** Código de desbloqueo: nunca se imprime; se borra al entregar. */
+  unlock_code: string | null;
   import_hash: string | null;
   city: string | null;
   notes: string | null;

@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/layout/page-header";
 import { listRecommendations } from "@/lib/services/recommendations";
 import { isStale } from "@/lib/recommendations/stale";
 import { RecommendationGenerator } from "@/components/recommendations/recommendation-generator";
@@ -15,17 +16,15 @@ export default async function RecomendacionesPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Recomendaciones de compra</h1>
-          <p className="text-sm text-muted-foreground">
-            {latest
-              ? `Generada el ${dateTime.format(new Date(latest.generated_at))}`
-              : "Todavía no hay recomendaciones."}
-          </p>
-        </div>
-        <RecommendationGenerator autoStart={isStale(latest?.generated_at ?? null)} />
-      </div>
+      <PageHeader
+        title="Recomendaciones de compra"
+        description={
+          latest
+            ? `Generada el ${dateTime.format(new Date(latest.generated_at))}`
+            : "Todavía no hay recomendaciones."
+        }
+        actions={<RecommendationGenerator autoStart={isStale(latest?.generated_at ?? null)} />}
+      />
 
       {latest && <RecommendationView result={latest.output} />}
 

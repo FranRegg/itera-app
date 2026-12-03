@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/components/layout/page-header";
 import { useState } from "react";
 import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
@@ -261,7 +262,7 @@ export default function ImportarExcelPage() {
 
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">Revisar Stock ({countLabel(stockRows)})</h1>
+        <PageHeader title={`Revisar Stock (${countLabel(stockRows)})`} />
         {errorBanner}
         <MissingDatesWarning labels={missingDates} />
         <Card>
@@ -405,7 +406,7 @@ function TrabajosReviewStep({
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Revisar Trabajos ({countLabel(rows)})</h1>
+      <PageHeader title={`Revisar Trabajos (${countLabel(rows)})`} />
       {errorBanner}
       <MissingDatesWarning labels={missingDates} />
       <Card>

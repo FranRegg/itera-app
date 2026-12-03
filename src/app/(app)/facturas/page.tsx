@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
 import { listInvoices } from "@/lib/services/invoices";
 import { Badge } from "@/components/ui/badge";
@@ -17,12 +18,14 @@ export default async function FacturasPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Facturas</h1>
-        <Button asChild>
-          <Link href="/facturas/nueva">+ Nueva factura</Link>
-        </Button>
-      </div>
+      <PageHeader
+        title="Facturas"
+        actions={
+          <Button asChild>
+            <Link href="/facturas/nueva">+ Nueva factura</Link>
+          </Button>
+        }
+      />
 
       <Card>
         <CardContent className="p-0">

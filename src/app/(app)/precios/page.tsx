@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/layout/page-header";
 import { listTrackedSources } from "@/lib/services/prices";
 import { listArticles } from "@/lib/services/stock";
 import { isCheckDue, priceIncreases, wasSeenInLastCheck } from "@/lib/prices/changes";
@@ -35,15 +36,13 @@ export default async function PreciosPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Precios de proveedores</h1>
-          <p className="text-sm text-muted-foreground">
-            {lastCheck ? `Última revisión: ${dateTime.format(new Date(lastCheck))}` : "Todavía no se revisó nada."}
-          </p>
-        </div>
-        {sources.length > 0 && <PriceChecker autoStart={isCheckDue(lastChecks)} />}
-      </div>
+      <PageHeader
+        title="Precios de proveedores"
+        description={
+          lastCheck ? `Última revisión: ${dateTime.format(new Date(lastCheck))}` : "Todavía no se revisó nada."
+        }
+        actions={sources.length > 0 && <PriceChecker autoStart={isCheckDue(lastChecks)} />}
+      />
 
       <Card>
         <CardHeader>

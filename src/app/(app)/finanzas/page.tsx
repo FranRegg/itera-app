@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/layout/page-header";
 import Link from "next/link";
 import { listAccounts, listTransactions } from "@/lib/services/finance";
 import { getTodayExchangeRate } from "@/lib/fx/get-rate";
@@ -55,7 +56,7 @@ export default async function FinanzasPage({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Finanzas</h1>
+      <PageHeader title="Finanzas" />
 
       {accounts.length === 0 ? (
         <p className="text-sm text-destructive">

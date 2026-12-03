@@ -33,8 +33,11 @@ export function storageLabel(gb: number): string {
   return gb >= 1024 && gb % 1024 === 0 ? `${gb / 1024}TB` : `${gb}GB`;
 }
 
-/** Valida y normaliza el borrador (lo que devuelve la IA o lo que edita el usuario). */
-export function parseDraft(json: unknown): ProductDraft {
+/**
+ * Valida y normaliza el borrador (lo que devuelve la IA o lo que edita el usuario).
+ * Con `partial`, acepta que falten almacenamientos o colores (la vista previa los pide).
+ */
+export function parseDraft(json: unknown, opts: { partial?: boolean } = {}): ProductDraft {
   const raw = (json ?? {}) as Record<string, unknown>;
   const name = String(raw.name ?? "").trim();
   if (!name) throw new Error("Falta el nombre del producto");
@@ -47,17 +50,21 @@ export function parseDraft(json: unknown): ProductDraft {
       return gb === null ? "" : storageLabel(gb);
     }),
   ).sort((a, b) => (parseStorageGb(a) ?? 0) - (parseStorageGb(b) ?? 0));
-  if (storages.length === 0) throw new Error("Falta al menos un almacenamiento (ej. 256GB)");
+  if (storages.length === 0 && !opts.partial) throw new Error("Falta al menos un almacenamiento (ej. 256GB)");
 
   const colors = unique(strings(raw.colors));
-  if (colors.length === 0) throw new Error("Falta al menos un color");
+  if (colors.length === 0 && !opts.partial) throw new Error("Falta al menos un color");
 
   const screens = unique(
     strings(raw.screens).map((s) => parseScreen(s, { attribute: true }) ?? s.match(/^(\d{1,2})\b/)?.[1] ?? ""),
   );
   const rams = unique(strings(raw.rams).map((s) => s.match(/(\d+)/)?.[1] ?? ""));
 
-  return { name, family, storages, colors, screens, rams, description: String(raw.description ?? "").trim() };
+  // Pantalla y RAM son opciones de variante solo si hay más de una (si no, van en el nombre o la
+  // descripción). En iPhone nunca: cada tamaño es otro modelo.
+  const options = (values: string[]) => (values.length > 1 && family !== "iphone" ? values : []);
+
+  return { name, family, storages, colors, screens: options(screens), rams: options(rams), description: String(raw.description ?? "").trim() };
 }
 
 /** Configuraciones sin color: almacenamiento × pantalla × RAM, ordenadas. */

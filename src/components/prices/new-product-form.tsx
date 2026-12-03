@@ -236,6 +236,13 @@ export function NewProductForm() {
 
           <div className="space-y-4 rounded-xl border bg-card p-4">
             <h2 className="font-semibold">Datos</h2>
+            {(draft.storages.length === 0 || draft.colors.length === 0) && (
+              <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800">
+                La página no tenía {draft.storages.length === 0 ? "los almacenamientos" : ""}
+                {draft.storages.length === 0 && draft.colors.length === 0 ? " ni " : ""}
+                {draft.colors.length === 0 ? "los colores" : ""}: agregalos abajo (escribí y apretá Enter).
+              </p>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="name">Nombre</Label>
               <Input id="name" value={draft.name} onChange={(e) => update({ name: e.target.value })} />

@@ -1,16 +1,18 @@
 import "server-only";
 import { Type } from "@google/genai";
 import { getGeminiClient } from "./client";
+import { withRetry } from "./retry";
 import { parseDraft, type ProductDraft } from "../../web-products/draft";
+import { pagesFor } from "../../web-products/sources";
 
 const MODEL = "gemini-2.5-flash";
 
 export type ResearchSource = { title: string; url: string };
 
-const RESEARCH_PROMPT = (model: string, url: string | null) => `Sos el encargado del catálogo de una tienda de
+const RESEARCH_PROMPT = (model: string, urls: string[]) => `Sos el encargado del catálogo de una tienda de
 productos Apple nuevos en Argentina. ${
-  url
-    ? `Leé la página ${url} y sacá de ahí los datos del modelo "${model}".`
+  urls.length
+    ? `Leé ${urls.length > 1 ? "estas páginas" : "esta página"}: ${urls.join(" y ")}, y sacá de ahí los datos del modelo "${model}".`
     : `Buscá en la web los datos OFICIALES del modelo "${model}" (preferí apple.com y medios de tecnología confiables).`
 } Escribí en español un informe con:
 - familia (iPhone, iPad o MacBook) y nombre comercial exacto;
@@ -19,7 +21,7 @@ productos Apple nuevos en Argentina. ${
 - tamaños de pantalla si hay más de uno (iPad, MacBook) y opciones de memoria RAM (MacBook);
 - datos técnicos clave: chip, RAM, pantalla, cámaras, batería, conectividad, sistema operativo;
 - 3 o 4 destacados de venta.
-Si un dato no aparece en ${url ? "la página" : "las fuentes"}, NO lo inventes: escribí "sin confirmar".`;
+Si un dato no aparece en ${urls.length ? "las páginas" : "las fuentes"}, NO lo inventes: escribí "sin confirmar".`;
 
 /** La búsqueda en Google no está disponible (plan gratuito de Gemini): hay que pasar un link. */
 export class SearchUnavailableError extends Error {
@@ -42,13 +44,14 @@ export async function researchProduct(
   url: string | null = null,
 ): Promise<{ report: string; sources: ResearchSource[] }> {
   const client = getGeminiClient();
+  const urls = url ? pagesFor(url) : [];
   let response;
   try {
-    response = await client.models.generateContent({
+    response = await withRetry(() => client.models.generateContent({
       model: MODEL,
-      contents: [{ role: "user", parts: [{ text: RESEARCH_PROMPT(model, url) }] }],
+      contents: [{ role: "user", parts: [{ text: RESEARCH_PROMPT(model, urls) }] }],
       config: { tools: [url ? { urlContext: {} } : { googleSearch: {} }] },
-    });
+    }));
   } catch (err) {
     if (!url && isQuotaError(err)) throw new SearchUnavailableError();
     throw err;
@@ -57,8 +60,8 @@ export async function researchProduct(
   if (!report) throw new Error("La IA no devolvió datos del producto");
   const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
   const seen = new Set<string>();
-  const sources: ResearchSource[] = url ? [{ title: url, url }] : [];
-  if (url) seen.add(url);
+  const sources: ResearchSource[] = urls.map((u) => ({ title: u, url: u }));
+  for (const u of urls) seen.add(u);
   for (const c of chunks) {
     const url = c.web?.uri;
     if (!url || seen.has(url)) continue;
@@ -114,10 +117,10 @@ ${STYLE_EXAMPLES}
 
 Informe:
 ${report}`;
-  const response = await client.models.generateContent({
+  const response = await withRetry(() => client.models.generateContent({
     model: MODEL,
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     config: { responseMimeType: "application/json", responseSchema: STRUCTURE_SCHEMA },
-  });
-  return parseDraft(JSON.parse(response.text ?? "{}"));
+  }));
+  return parseDraft(JSON.parse(response.text ?? "{}"), { partial: true });
 }

@@ -21,13 +21,24 @@ describe("parseDraft", () => {
   it("pantallas a pulgadas enteras y RAM a número", () => {
     const d = parseDraft({ ...base, family: "ipad", screens: ['11"', "13", "13 pulgadas"], rams: ["16 GB", "16"] });
     expect(d.screens).toEqual(["11", "13"]);
-    expect(d.rams).toEqual(["16"]);
+    expect(d.rams).toEqual([]); // una sola RAM no es opción de variante
+  });
+  it("pantalla o RAM únicas no son opciones; en iPhone nunca", () => {
+    expect(parseDraft({ ...base, screens: ["6.3\""] }).screens).toEqual([]);
+    expect(parseDraft({ ...base, screens: ["6", "7"] }).screens).toEqual([]);
+    expect(parseDraft({ ...base, family: "macbook", screens: ["13"], rams: ["16", "24"] })).toMatchObject({ screens: [], rams: ["16", "24"] });
   });
   it("errores claros si falta lo básico", () => {
     expect(() => parseDraft({ ...base, colors: [] })).toThrow(/color/i);
     expect(() => parseDraft({ ...base, storages: ["mucho"] })).toThrow(/almacenamiento/i);
     expect(() => parseDraft({ ...base, family: "samsung" })).toThrow(/familia/i);
     expect(() => parseDraft({ ...base, name: " " })).toThrow(/nombre/i);
+  });
+  it("partial: deja pasar sin almacenamientos ni colores (los completa el usuario)", () => {
+    const d = parseDraft({ ...base, storages: [], colors: [] }, { partial: true });
+    expect(d.storages).toEqual([]);
+    expect(d.colors).toEqual([]);
+    expect(() => parseDraft({ ...base, family: "x" }, { partial: true })).toThrow(/familia/i);
   });
 });
 

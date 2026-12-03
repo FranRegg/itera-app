@@ -1,6 +1,7 @@
 import "server-only";
 import { Type } from "@google/genai";
 import { getGeminiClient } from "./client";
+import { withRetry } from "./retry";
 
 const MODEL = "gemini-2.5-flash";
 
@@ -11,7 +12,7 @@ export async function suggestPhotoColors(
 ): Promise<(string | null)[]> {
   if (images.length === 0 || colors.length === 0) return images.map(() => null);
   const client = getGeminiClient();
-  const response = await client.models.generateContent({
+  const response = await withRetry(() => client.models.generateContent({
     model: MODEL,
     contents: [
       {
@@ -34,7 +35,7 @@ varios colores o no se distingue, devolvé "". Respondé { "colors": [...] } con
         required: ["colors"],
       },
     },
-  });
+  }));
   const parsed = JSON.parse(response.text ?? "{}") as { colors?: string[] };
   return images.map((_, i) => {
     const c = parsed.colors?.[i]?.trim();

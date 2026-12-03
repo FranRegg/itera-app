@@ -179,3 +179,32 @@ export async function confirmInvoice(invoiceId: string): Promise<void> {
   });
   if (confirmError) throw confirmError;
 }
+
+/**
+ * Borra una factura en borrador (los ítems caen por cascade) y su archivo.
+ * El filtro por status garantiza que una confirmada, que ya movió stock, no se borre.
+ * Primero la fila y después el archivo: si falla el archivo queda huérfano, pero
+ * nunca una factura viva sin su archivo.
+ */
+export async function deleteDraftInvoice(invoiceId: string): Promise<void> {
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("invoices")
+    .delete()
+    .eq("id", invoiceId)
+    .eq("status", "draft")
+    .select("storage_path");
+  if (error) throw error;
+  if (!data || data.length === 0) {
+    throw new Error("La factura no existe o ya está confirmada");
+  }
+
+  const storagePath = data[0].storage_path as string | null;
+  if (storagePath) {
+    const { error: removeError } = await supabase.storage.from("invoices").remove([storagePath]);
+    if (removeError) {
+      console.error(`[facturas] no se pudo borrar el archivo ${storagePath}:`, removeError);
+    }
+  }
+}

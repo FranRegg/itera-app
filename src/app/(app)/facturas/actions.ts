@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import {
   confirmInvoice,
   createDraftInvoice,
+  deleteDraftInvoice,
   runExtraction,
   updateInvoice,
   updateInvoiceItem,
@@ -61,4 +62,9 @@ export async function confirmInvoiceAction(invoiceId: string) {
   revalidatePath(`/facturas/${invoiceId}`);
   revalidatePath("/facturas");
   revalidatePath("/stock");
+}
+
+export async function deleteDraftInvoiceAction(invoiceId: string) {
+  await deleteDraftInvoice(invoiceId);
+  revalidatePath("/facturas");
 }

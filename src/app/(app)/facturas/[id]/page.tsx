@@ -1,3 +1,4 @@
+import { DeleteDraftInvoiceDialog } from "@/components/facturas/delete-draft-invoice-dialog";
 import { notFound } from "next/navigation";
 import { getInvoiceWithItems } from "@/lib/services/invoices";
 import { listArticles } from "@/lib/services/stock";
@@ -30,9 +31,12 @@ export default async function FacturaDetallePage({
       <InvoiceSyncWatcher hasItems={hasItems} isConfirmed={isConfirmed} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Factura</h1>
-        <Badge variant={isConfirmed ? "default" : "secondary"}>
-          {isConfirmed ? "Confirmada" : "Borrador"}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant={isConfirmed ? "default" : "secondary"}>
+            {isConfirmed ? "Confirmada" : "Borrador"}
+          </Badge>
+          {!isConfirmed && <DeleteDraftInvoiceDialog invoiceId={invoice.id} />}
+        </div>
       </div>
 
       {!hasItems && !isConfirmed && (

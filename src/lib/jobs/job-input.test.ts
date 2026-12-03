@@ -180,6 +180,19 @@ describe("validateJobInput", () => {
     });
   });
 
+  it("modo edición: total fijo, sin validar ni mandar cobros", () => {
+    const result = validateJobInput(
+      { ...base, payments: [{ accountId: "x", amount: null, rate: null }] },
+      accounts,
+      { fixedTotal: 70000 }
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.payload.job.total_charged).toBe(70000);
+    expect(result.payload.job.labor_price).toBe(70000);
+    expect(result.payload.payments).toEqual([]);
+  });
+
   it("rechaza estado inválido y precio acordado negativo", () => {
     const result = validateJobInput(
       { ...base, status: "cancelled" as never, agreedPrice: -1 },

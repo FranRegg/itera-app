@@ -85,7 +85,12 @@ function unitCostUsd(part: JobPartInput, dolarVenta: number | null): number | nu
  * cliente (mensajes inmediatos) y otra vez en la server action. El total
  * cobrado sale de los cobros; `accounts` da la moneda de cada cuenta.
  */
-export function validateJobInput(input: JobFormInput, accounts: PaymentAccount[]): JobValidation {
+export function validateJobInput(
+  input: JobFormInput,
+  accounts: PaymentAccount[],
+  options?: { fixedTotal?: number }
+): JobValidation {
+  const fixedTotal = options?.fixedTotal;
   const errors: string[] = [];
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.jobDate)) errors.push("La fecha es obligatoria.");
@@ -123,9 +128,9 @@ export function validateJobInput(input: JobFormInput, accounts: PaymentAccount[]
     if (!isNonNegative(cost.amount)) errors.push(`Costo externo ${n}: cargá el monto.`);
   });
 
-  errors.push(...validatePayments(input.payments, accounts));
+  if (fixedTotal === undefined) errors.push(...validatePayments(input.payments, accounts));
 
-  const total = paymentsTotalArs(input.payments, accounts);
+  const total = fixedTotal ?? paymentsTotalArs(input.payments, accounts);
   const totals = computeJobTotals({
     parts: input.parts,
     costs: input.costs,
@@ -166,14 +171,17 @@ export function validateJobInput(input: JobFormInput, accounts: PaymentAccount[]
         description: cost.description.trim(),
         amount: cost.amount as number,
       })),
-      payments: input.payments.map((payment) => {
-        const isUsd = accounts.find((a) => a.id === payment.accountId)?.currency === "USD";
-        return {
-          account_id: payment.accountId,
-          amount: payment.amount as number,
-          exchange_rate: isUsd ? (payment.rate as number) : 1,
-        };
-      }),
+      payments:
+        fixedTotal !== undefined
+          ? []
+          : input.payments.map((payment) => {
+              const isUsd = accounts.find((a) => a.id === payment.accountId)?.currency === "USD";
+              return {
+                account_id: payment.accountId,
+                amount: payment.amount as number,
+                exchange_rate: isUsd ? (payment.rate as number) : 1,
+              };
+            }),
     },
   };
 }

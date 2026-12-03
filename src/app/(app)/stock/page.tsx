@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/layout/page-header";
+import { StatCard } from "@/components/layout/stat-card";
 import Link from "next/link";
 import { listArticles, listCategories } from "@/lib/services/stock";
 import { Button } from "@/components/ui/button";
@@ -30,19 +32,22 @@ export default async function StockPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Stock</h1>
-          <p className="text-sm text-muted-foreground">
-            {articles.length} artículos activos
-            {lowStockCount > 0 && (
-              <span className="text-destructive"> · {lowStockCount} con stock bajo</span>
-            )}
-          </p>
-        </div>
-        <Button asChild>
-          <Link href="/stock/nuevo">+ Nuevo artículo</Link>
-        </Button>
+      <PageHeader
+        title="Stock"
+        actions={
+          <Button asChild>
+            <Link href="/stock/nuevo">+ Nuevo artículo</Link>
+          </Button>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Artículos activos" value={String(articles.length)} tone="blue" />
+        <StatCard
+          label="Con stock bajo"
+          value={String(lowStockCount)}
+          tone={lowStockCount > 0 ? "red" : "slate"}
+        />
       </div>
 
       <Card>

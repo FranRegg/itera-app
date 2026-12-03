@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/layout/page-header";
+import { StatCard } from "@/components/layout/stat-card";
 import Link from "next/link";
 import { listJobCities, listJobs, openJobsSummary } from "@/lib/services/jobs";
 import { parseJobFilter, pendingBalance } from "@/lib/jobs/job-status";
@@ -52,27 +54,25 @@ export default async function TrabajosPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Trabajos</h1>
-          <p className="text-sm text-muted-foreground">
-            {jobs.length} trabajos{filtered && " (filtrados)"} · Total cobrado {money(totalCharged)}
-            {" · "}Mano de obra {money(totalLabor)}
-          </p>
-          <p className="text-sm">
-            En reparación: <span className="font-medium">{summary.inProgress}</span>
-            {" · "}Listos para retirar: <span className="font-medium">{summary.ready}</span>
-            {summary.pendingArs > 0 && (
-              <>
-                {" · "}Falta cobrar:{" "}
-                <span className="font-medium text-amber-700">{money(summary.pendingArs)}</span>
-              </>
-            )}
-          </p>
-        </div>
-        <Button asChild>
-          <Link href="/trabajos/nuevo">+ Nuevo trabajo</Link>
-        </Button>
+      <PageHeader
+        title="Trabajos"
+        description={
+          <>
+            {jobs.length} trabajos{filtered && " (filtrados)"} · Mano de obra {money(totalLabor)}
+          </>
+        }
+        actions={
+          <Button asChild>
+            <Link href="/trabajos/nuevo">+ Nuevo trabajo</Link>
+          </Button>
+        }
+      />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="En reparación" value={String(summary.inProgress)} tone="blue" />
+        <StatCard label="Listos para retirar" value={String(summary.ready)} tone="green" />
+        <StatCard label="Saldo pendiente" value={money(summary.pendingArs)} tone="amber" />
+        <StatCard label="Total cobrado" value={money(totalCharged)} tone="slate" />
       </div>
 
       <Card>

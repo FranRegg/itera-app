@@ -6,10 +6,18 @@ import { cheapestByConfig, parseHutec, parseIRosarioCentro, parseRosarioNorte } 
 const fixture = (name: string) => readFileSync(join(__dirname, "__fixtures__", name), "utf8");
 
 describe("parseRosarioNorte", () => {
-  const offers = parseRosarioNorte(JSON.parse(fixture("rosario-norte.json")));
+  const all = parseRosarioNorte(JSON.parse(fixture("rosario-norte.json")));
+  const offers = all.filter((o) => o.condition === "new");
 
-  it("solo nuevos de iPhone/iPad/Mac (sin usados, open box, cellular ni AirPods)", () => {
+  it("nuevos de iPhone/iPad/Mac (sin cellular ni AirPods)", () => {
     expect(offers).toHaveLength(5);
+  });
+  it("usados y open box de iPhone como usados", () => {
+    const used = all.filter((o) => o.condition === "used");
+    expect(used.map((o) => [o.config.model, o.config.storageGb, o.priceUsd])).toEqual([
+      ["17 pro max", 1024, 1390],
+      ["17 pro max", 512, 1460],
+    ]);
   });
   it("iPhone 18 Pro Max 256", () => {
     expect(offers[0]).toMatchObject({
@@ -38,10 +46,18 @@ describe("parseRosarioNorte", () => {
 });
 
 describe("parseIRosarioCentro", () => {
-  const offers = parseIRosarioCentro(JSON.parse(fixture("irosariocentro.json")));
+  const all = parseIRosarioCentro(JSON.parse(fixture("irosariocentro.json")));
+  const offers = all.filter((o) => o.condition === "new");
 
-  it("descarta usados, [USADA], precios vacíos y otras categorías", () => {
+  it("nuevos: descarta precios vacíos y otras categorías", () => {
     expect(offers.map((o) => o.name)).toEqual(["18 Pro Max", "Neo", "iPad Pro M5 11''"]);
+  });
+  it("usados premium y [USADA] como usados", () => {
+    const used = all.filter((o) => o.condition === "used");
+    expect(used.map((o) => [o.config.family, o.config.model, o.config.storageGb, o.priceUsd])).toEqual([
+      ["iphone", "13", 128, 340],
+      ["macbook", "air m2", 256, 840],
+    ]);
   });
   it("la familia sale de la categoría", () => {
     expect(offers[0].config).toEqual({
@@ -57,10 +73,15 @@ describe("parseIRosarioCentro", () => {
 });
 
 describe("parseHutec", () => {
-  const offers = parseHutec(fixture("hutec.js"));
+  const all = parseHutec(fixture("hutec.js"));
+  const offers = all.filter((o) => o.condition === "new");
 
-  it("solo nuevos de iPhone/iPad/MacBook con precio (sin usados, próximamente ni audio)", () => {
+  it("nuevos de iPhone/iPad/MacBook con precio (sin próximamente ni audio)", () => {
     expect(offers).toHaveLength(4);
+  });
+  it("usado premium como usado", () => {
+    const used = all.filter((o) => o.condition === "used");
+    expect(used.map((o) => [o.config.model, o.config.storageGb, o.priceUsd])).toEqual([["13 pro max", 128, 310]]);
   });
   it("iPhone 17 Pro Max 256", () => {
     expect(offers[0]).toMatchObject({
@@ -82,10 +103,11 @@ describe("cheapestByConfig", () => {
   it("deja la más barata por configuración", () => {
     const config = { family: "iphone" as const, model: "17", storageGb: 256, screen: null, ramGb: null };
     const result = cheapestByConfig([
-      { config, name: "a", priceUsd: 900 },
-      { config, name: "b", priceUsd: 880 },
-      { config: { ...config, storageGb: 512 }, name: "c", priceUsd: 1000 },
+      { config, name: "a", priceUsd: 900, condition: "new" },
+      { config, name: "b", priceUsd: 880, condition: "new" },
+      { config: { ...config, storageGb: 512 }, name: "c", priceUsd: 1000, condition: "new" },
+      { config, name: "d", priceUsd: 700, condition: "used" },
     ]);
-    expect(result.map((o) => o.priceUsd).sort()).toEqual([1000, 880]);
+    expect(result.map((o) => o.priceUsd).sort()).toEqual([1000, 700, 880]);
   });
 });

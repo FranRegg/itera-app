@@ -69,6 +69,7 @@ export async function readCompetitors(): Promise<{ store: CompetitorStore; ok: b
           ram_gb: o.config.ramGb,
           name: o.name,
           price_usd: o.priceUsd,
+          condition: o.condition,
           read_at: now,
         })),
       );
@@ -81,9 +82,10 @@ export async function readCompetitors(): Promise<{ store: CompetitorStore; ok: b
   );
 }
 
-export async function listCompetitorPrices(): Promise<CompetitorPriceRow[]> {
+/** Precios guardados de la competencia; por defecto solo nuevos (Tecnología y productos nuevos). */
+export async function listCompetitorPrices(condition: "new" | "used" = "new"): Promise<CompetitorPriceRow[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("competitor_prices").select("*");
+  const { data, error } = await supabase.from("competitor_prices").select("*").eq("condition", condition);
   if (error) throw error;
   return (data ?? []).map((r) => ({ ...r, price_usd: Number(r.price_usd) })) as CompetitorPriceRow[];
 }

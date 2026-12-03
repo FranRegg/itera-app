@@ -302,6 +302,7 @@ export type CompetitorPriceRow = {
   name: string;
   price_usd: number;
   read_at: string;
+  condition: "new" | "used";
 };
 
 export type CompetitorReadRow = {

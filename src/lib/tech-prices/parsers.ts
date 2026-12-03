@@ -8,7 +8,8 @@ import {
   type TechFamily,
 } from "./normalize";
 
-export type CompetitorOffer = { config: TechConfig; name: string; priceUsd: number };
+export type OfferCondition = "new" | "used";
+export type CompetitorOffer = { config: TechConfig; name: string; priceUsd: number; condition: OfferCondition };
 
 function offer(
   family: TechFamily,
@@ -16,6 +17,7 @@ function offer(
   storageGb: number | null,
   priceUsd: unknown,
   extra: { screen?: string | null; ramGb?: number | null; chip?: string | null } = {},
+  condition: OfferCondition = "new",
 ): CompetitorOffer | null {
   const price = Number(priceUsd);
   if (storageGb === null || !Number.isFinite(price) || price <= 0) return null;
@@ -37,12 +39,13 @@ function offer(
     },
     name: rawName.replace(/\s+/g, " ").trim(),
     priceUsd: price,
+    condition,
   };
 }
 
 const NORTE_FAMILY: Record<string, TechFamily> = { iphone: "iphone", ipad: "ipad", mac: "macbook" };
 
-/** iPhone Rosario Norte: /api/stock. Solo nuevos de iPhone, iPad y Mac, sin versiones con celular. */
+/** iPhone Rosario Norte: /api/stock. Nuevos de iPhone, iPad y Mac, y usados/open box de iPhone; sin versiones con celular. */
 export function parseRosarioNorte(json: unknown): CompetitorOffer[] {
   const items = (json as { items?: Array<Record<string, unknown>> }).items ?? [];
   const result: CompetitorOffer[] = [];
@@ -50,8 +53,10 @@ export function parseRosarioNorte(json: unknown): CompetitorOffer[] {
     const family = NORTE_FAMILY[String(i.cat)];
     const fam = String(i.fam ?? "");
     const spec = String(i.spec ?? "");
-    if (!family || i.cond !== "nuevo" || /cellular/i.test(fam)) continue;
-    const o = offer(family, fam, parseStorageGb(spec), i.usd, { ramGb: parseRamGb(spec) });
+    const condition: OfferCondition | null =
+      i.cond === "nuevo" ? "new" : family === "iphone" && (i.cond === "usado" || i.cond === "openbox") ? "used" : null;
+    if (!family || !condition || /cellular/i.test(fam)) continue;
+    const o = offer(family, fam, parseStorageGb(spec), i.usd, { ramGb: parseRamGb(spec) }, condition);
     if (o) result.push({ ...o, name: `${fam} ${spec}`.trim() });
   }
   return result;
@@ -59,20 +64,23 @@ export function parseRosarioNorte(json: unknown): CompetitorOffer[] {
 
 const IRC_FAMILY: Record<string, TechFamily> = {
   "iphone-nuevos": "iphone",
+  "usados-premium": "iphone",
   ipad: "ipad",
   macbook: "macbook",
 };
 
-/** iRosarioCentro: /api/products. Solo nuevos con precio en USD; descarta los marcados "[USADA]". */
+/** iRosarioCentro: /api/products. Con precio en USD; los usados premium y los marcados "[USADA]" son usados. */
 export function parseIRosarioCentro(json: unknown): CompetitorOffer[] {
   const products = (json as { products?: Array<Record<string, unknown>> }).products ?? [];
   const result: CompetitorOffer[] = [];
   for (const p of products) {
     const family = IRC_FAMILY[String(p.category)];
-    const model = String(p.model ?? "");
-    if (!family || p.condition !== "Nuevo" || p.priceUSD == null || /usad/i.test(model)) continue;
+    const raw = String(p.model ?? "");
+    if (!family || p.priceUSD == null) continue;
+    const used = p.category === "usados-premium" || p.condition === "Usado" || /\[usad[ao]\]/i.test(raw);
+    const model = raw.replace(/\[usad[ao]\]/i, "").trim();
     const storage = Number(p.capacity);
-    const o = offer(family, model, storage > 0 ? storage : null, p.priceUSD);
+    const o = offer(family, model, storage > 0 ? storage : null, p.priceUSD, {}, used ? "used" : "new");
     if (o) result.push(o);
   }
   return result;
@@ -112,7 +120,8 @@ export function parseHutec(raw: string): CompetitorOffer[] {
     const categoria = stringField(block, "categoria");
     const etiqueta = stringField(block, "etiqueta");
     const family = HUTEC_FAMILY.find(([cat, re]) => cat === categoria && re.test(nombre))?.[2];
-    if (!family || /usado|proximamente/i.test(etiqueta)) continue;
+    if (!family || /proximamente/i.test(etiqueta)) continue;
+    const condition: OfferCondition = /usado/i.test(etiqueta) ? "used" : "new";
 
     let ejes: Array<{ que: string; valores: string[] }> = [];
     try {
@@ -126,17 +135,17 @@ export function parseHutec(raw: string): CompetitorOffer[] {
       screen: parseScreen(eje("Pantalla")),
       ramGb: parseRamGb(eje("Memoria")) ?? parseStorageGb(eje("Memoria")),
       chip: eje("Procesador") || null,
-    });
+    }, condition);
     if (o) result.push(o);
   }
   return result;
 }
 
-/** Una oferta por configuración (clave + pantalla + RAM): la más barata. */
+/** Una oferta por configuración (clave + pantalla + RAM + condición): la más barata. */
 export function cheapestByConfig(offers: CompetitorOffer[]): CompetitorOffer[] {
   const best = new Map<string, CompetitorOffer>();
   for (const o of offers) {
-    const id = `${configKey(o.config)}|${o.config.screen ?? ""}|${o.config.ramGb ?? ""}`;
+    const id = `${configKey(o.config)}|${o.config.screen ?? ""}|${o.config.ramGb ?? ""}|${o.condition}`;
     const current = best.get(id);
     if (!current || o.priceUsd < current.priceUsd) best.set(id, o);
   }

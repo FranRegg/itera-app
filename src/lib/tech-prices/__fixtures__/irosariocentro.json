@@ -1,0 +1,68 @@
+{
+ "products": [
+  {
+   "model": "18 Pro Max",
+   "color": "Glacier",
+   "capacity": 512,
+   "condition": "Nuevo",
+   "priceUSD": 1900,
+   "category": "iphone-nuevos"
+  },
+  {
+   "model": "17 Pro Max",
+   "color": "Silver",
+   "capacity": 256,
+   "condition": "Nuevo",
+   "priceUSD": null,
+   "category": "iphone-nuevos"
+  },
+  {
+   "model": "13",
+   "color": "Blanco",
+   "capacity": 128,
+   "condition": "Usado",
+   "priceUSD": 340,
+   "category": "usados-premium"
+  },
+  {
+   "model": "[USADA] Air M2 15\"",
+   "color": "N/A",
+   "capacity": 256,
+   "condition": "Nuevo",
+   "priceUSD": 840,
+   "category": "macbook"
+  },
+  {
+   "model": "Neo",
+   "color": "N/A",
+   "capacity": 256,
+   "condition": "Nuevo",
+   "priceUSD": 900,
+   "category": "macbook"
+  },
+  {
+   "model": "iPad Pro M5 11''",
+   "color": "N/A",
+   "capacity": 256,
+   "condition": "Nuevo",
+   "priceUSD": 1270,
+   "category": "ipad"
+  },
+  {
+   "model": "iPad Pro M5 11''",
+   "color": "N/A",
+   "capacity": 512,
+   "condition": "Nuevo",
+   "priceUSD": null,
+   "category": "ipad"
+  },
+  {
+   "model": "S26",
+   "color": "N/A",
+   "capacity": 256,
+   "condition": "Nuevo",
+   "priceUSD": 840,
+   "category": "samsung"
+  }
+ ]
+}

@@ -57,6 +57,8 @@ export function normalizeModel(
   s = s.replace(new RegExp(SCREEN_RE.source, "g"), " ");
   s = s.replace(/\((?:wi-?fi[^)]*)\)/g, " ");
   s = s.replace(/[()]/g, " ");
+  // "11ª generación" → "11"
+  s = s.replace(/(\d+)\s*ª/g, "$1").replace(/\b(?:generaci[oó]n|gen)(?=\s|$)/g, " ");
   s = s.replace(/\d+(?:\.\d+)?\s*(?:gb|tb)\b/g, " ");
   s = s.replace(FAMILY_WORDS[family], " ");
   s = s.replace(/\bapple\b/g, " ");

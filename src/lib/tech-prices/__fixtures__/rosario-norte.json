@@ -1,0 +1,77 @@
+{
+ "ok": true,
+ "items": [
+  {
+   "cat": "iphone",
+   "fam": "iPhone 18 Pro Max",
+   "spec": "256 GB",
+   "color": "Glacier",
+   "cond": "nuevo",
+   "usd": 1630
+  },
+  {
+   "cat": "iphone",
+   "fam": "iPhone 18 Pro Max",
+   "spec": "256 GB",
+   "color": "Burgundy",
+   "cond": "nuevo",
+   "usd": 1630
+  },
+  {
+   "cat": "iphone",
+   "fam": "iPhone 17 Pro Max",
+   "spec": "256 GB",
+   "color": "Cosmic Orange",
+   "cond": "nuevo",
+   "usd": 1430
+  },
+  {
+   "cat": "iphone",
+   "fam": "iPhone 17 Pro Max",
+   "spec": "1 TB",
+   "color": "Cosmic Orange",
+   "cond": "usado",
+   "usd": 1390
+  },
+  {
+   "cat": "iphone",
+   "fam": "iPhone 17 Pro Max",
+   "spec": "512 GB",
+   "color": "Cosmic Orange",
+   "cond": "openbox",
+   "usd": 1460
+  },
+  {
+   "cat": "ipad",
+   "fam": "iPad 11 A16 11″",
+   "spec": "128 GB",
+   "color": "Silver",
+   "cond": "nuevo",
+   "usd": 560
+  },
+  {
+   "cat": "ipad",
+   "fam": "iPad mini 7 A17 Pro 8.3″ (Wi-Fi + Cellular)",
+   "spec": "128 GB",
+   "color": "Starlight",
+   "cond": "openbox",
+   "usd": 640
+  },
+  {
+   "cat": "mac",
+   "fam": "MacBook Air M5 13″",
+   "spec": "512 GB · 16 GB de RAM",
+   "color": "Silver",
+   "cond": "nuevo",
+   "usd": 1580
+  },
+  {
+   "cat": "airpods",
+   "fam": "AirPods Pro 3",
+   "spec": "",
+   "color": "",
+   "cond": "nuevo",
+   "usd": 260
+  }
+ ]
+}

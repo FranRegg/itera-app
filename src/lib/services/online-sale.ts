@@ -75,3 +75,13 @@ export async function linkWcProduct(articleId: string, productId: number) {
     .eq("id", articleId);
   if (error) throw error;
 }
+
+/** Guarda en qué moneda muestra la web este producto (según la etiqueta "pesos"). */
+export async function setWebCurrency(articleId: string, currency: Currency) {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("articles")
+    .update({ web_currency: currency })
+    .eq("id", articleId);
+  if (error) throw error;
+}

@@ -33,6 +33,7 @@ export type Article = {
   name: string;
   category_id: string | null;
   margin_pct: number | null;
+  web_currency: Currency | null;
   unit: string;
   stock_actual: number;
   stock_minimo: number;

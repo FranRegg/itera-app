@@ -127,7 +127,7 @@ export function OnlineSaleSection({
               <input type="hidden" name="auto_priced" value="1" />
               <span className="font-medium">Precio automático:</span>{" "}
               {article.sale_price !== null
-                ? `ARS ${Number(article.sale_price).toLocaleString("es-AR")}`
+                ? `${article.sale_price_currency ?? "ARS"} ${Number(article.sale_price).toLocaleString("es-AR")}`
                 : "sin calcular (falta costo)"}
               <span className="text-muted-foreground"> · margen {autoMargin}% sobre el último costo</span>
             </p>

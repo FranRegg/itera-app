@@ -1,18 +1,19 @@
 import "server-only";
 import { getArticle } from "@/lib/services/stock";
-import { getPublicImageUrl, setSyncResult } from "@/lib/services/online-sale";
-import { getTodayExchangeRate } from "@/lib/fx/get-rate";
+import { getPublicImageUrl, setSyncResult, setWebCurrency } from "@/lib/services/online-sale";
+import { getTodayPricingDollar } from "@/lib/services/pricing-dollar";
+import { convertForWeb } from "@/lib/pricing/auto-price";
+import type { Currency } from "@/lib/supabase/types";
 import { getWooCommerceClient } from "./client";
 import { buildProductPayload } from "./payload";
 import { determineSyncPlan, isPesosProduct, PESOS_TAG_SLUG } from "./sync-plan";
 
-/** Convierte a la moneda nativa de la tienda (ARS) si el precio se cargó en USD. */
-async function priceInStoreCurrency(amount: number, currency: "ARS" | "USD") {
-  if (currency === "ARS") return amount;
-  const rate = await getTodayExchangeRate();
-  return amount * rate.usd_ars_sell;
-}
-
+/**
+ * Publica el artículo en WooCommerce. El tema de la web muestra en pesos los productos con
+ * la etiqueta "pesos" y en USD el resto: el precio se manda en la moneda de cada producto,
+ * convirtiendo con el dólar de precios (blue + ajuste) si hace falta.
+ * Solo crea productos nuevos con allowCreate (si no, pide vincular para no duplicar).
+ */
 export async function publishArticle(
   articleId: string,
   options: { allowCreate?: boolean } = {},
@@ -25,10 +26,6 @@ export async function publishArticle(
 
   try {
     const client = getWooCommerceClient();
-    const salePriceArs = await priceInStoreCurrency(
-      article.sale_price,
-      article.sale_price_currency
-    );
 
     let wcMatchId: number | null = null;
     if (!article.woocommerce_product_id && article.sku) {
@@ -52,11 +49,31 @@ export async function publishArticle(
       return;
     }
 
+    // Moneda en que la web muestra el producto. Los nuevos se crean en pesos.
+    let webCurrency: Currency = "ARS";
+    if (plan.action === "update") {
+      const { data: current } = await client.get(`products/${plan.productId}`);
+      webCurrency = isPesosProduct((current as { tags: { slug: string }[] }).tags) ? "ARS" : "USD";
+    }
+
+    let price = Number(article.sale_price);
+    if (article.sale_price_currency !== webCurrency) {
+      const pricing = await getTodayPricingDollar();
+      if (!pricing) {
+        await setSyncResult(articleId, {
+          status: "error",
+          message: "No se pudo obtener el dólar blue de hoy para convertir el precio: no se subió.",
+        });
+        return;
+      }
+      price = convertForWeb(price, article.sale_price_currency, webCurrency, pricing.dollar, pricing.rounding);
+    }
+
     const payload = buildProductPayload(
       {
         name: article.name,
         sku: article.sku,
-        sale_price: salePriceArs,
+        sale_price: price,
         description: article.description,
         wc_category_id: article.wc_category_id,
         image_url: article.image_path ? getPublicImageUrl(article.image_path) : null,
@@ -66,16 +83,6 @@ export async function publishArticle(
 
     let productId: number;
     if (plan.action === "update") {
-      // La app maneja precios en pesos: solo se tocan productos que la web muestra en pesos.
-      const { data: current } = await client.get(`products/${plan.productId}`);
-      if (!isPesosProduct((current as { tags: { slug: string }[] }).tags)) {
-        await setSyncResult(articleId, {
-          status: "error",
-          message:
-            "En la web este producto se muestra en dólares (no tiene la etiqueta \"pesos\"): no se cambió el precio.",
-        });
-        return;
-      }
       await client.put(`products/${plan.productId}`, payload);
       productId = plan.productId;
     } else {
@@ -86,6 +93,7 @@ export async function publishArticle(
       productId = (data as { id: number }).id;
     }
 
+    await setWebCurrency(articleId, webCurrency);
     await setSyncResult(articleId, { status: "synced", woocommerce_product_id: productId });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Error desconocido";

@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import { getTodayBlueSell } from "@/lib/fx/get-rate";
-import { computeAutoPrice, effectiveMargin, pricingDollar } from "@/lib/pricing/auto-price";
+import { getTodayPricingDollar } from "@/lib/services/pricing-dollar";
+import { computeAutoPrice, effectiveMargin } from "@/lib/pricing/auto-price";
 import { publishArticle } from "@/lib/woocommerce/sync";
 import type { Currency, PricingRunSummary, PricingSettings } from "@/lib/supabase/types";
 
@@ -40,11 +40,12 @@ type PricingRow = {
   last_cost_amount: number | null;
   last_cost_currency: Currency | null;
   margin_pct: number | null;
+  web_currency: Currency | null;
   category: { margin_pct: number | null } | null;
 };
 
 const PRICING_COLUMNS =
-  "id, name, sell_online, sale_price, sale_price_currency, last_cost_amount, last_cost_currency, margin_pct, category:categories(margin_pct)";
+  "id, name, sell_online, sale_price, sale_price_currency, last_cost_amount, last_cost_currency, margin_pct, web_currency, category:categories(margin_pct)";
 
 async function listActiveForPricing(): Promise<PricingRow[]> {
   const supabase = await createClient();
@@ -95,7 +96,6 @@ async function publishAndCheck(articleId: string): Promise<boolean> {
  */
 export async function recalculateAutoPrices(): Promise<PricingRunSummary> {
   const supabase = await createClient();
-  const settings = await getPricingSettings();
   const summary: PricingRunSummary = {
     ok: false,
     error: null,
@@ -107,12 +107,12 @@ export async function recalculateAutoPrices(): Promise<PricingRunSummary> {
     publish_errors: 0,
   };
 
-  const blueSell = await getTodayBlueSell();
-  if (blueSell === null) {
+  const pricing = await getTodayPricingDollar();
+  if (pricing === null) {
     summary.error = "No se pudo obtener el dólar blue de hoy: no se cambiaron precios.";
   } else {
-    const dollar = pricingDollar(Number(blueSell), Number(settings.blue_offset));
-    summary.blue_sell = Number(blueSell);
+    const { dollar } = pricing;
+    summary.blue_sell = pricing.blueSell;
     summary.dollar_used = dollar;
 
     for (const a of await listActiveForPricing()) {
@@ -123,18 +123,21 @@ export async function recalculateAutoPrices(): Promise<PricingRunSummary> {
         costCurrency: a.last_cost_currency,
         marginPct: margin,
         dollar,
-        rounding: Number(settings.rounding),
+        rounding: pricing.rounding,
+        // Precio en la moneda en que la web muestra el producto (USD para los que no tienen "pesos").
+        target: a.web_currency ?? "ARS",
       });
       if (price === null) continue;
       summary.recalculated++;
 
+      const target = a.web_currency ?? "ARS";
       const unchanged =
-        a.sale_price !== null && Number(a.sale_price) === price && a.sale_price_currency === "ARS";
+        a.sale_price !== null && Number(a.sale_price) === price && a.sale_price_currency === target;
       if (unchanged) continue;
 
       const { error } = await supabase
         .from("articles")
-        .update({ sale_price: price, sale_price_currency: "ARS" })
+        .update({ sale_price: price, sale_price_currency: target })
         .eq("id", a.id);
       if (error) throw error;
       summary.changed++;

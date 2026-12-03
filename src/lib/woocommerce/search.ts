@@ -1,5 +1,6 @@
 import "server-only";
 import { getWooCommerceClient } from "./client";
+import { isPesosProduct } from "./sync-plan";
 
 export type WcProductOption = {
   id: number;
@@ -26,4 +27,11 @@ export async function searchWcProducts(query: string): Promise<WcProductOption[]
     price: p.regular_price,
     image: p.images[0]?.src ?? null,
   }));
+}
+
+/** Moneda en que la web muestra un producto: pesos si tiene la etiqueta "pesos", si no USD. */
+export async function getWcProductCurrency(productId: number): Promise<"ARS" | "USD"> {
+  const client = getWooCommerceClient();
+  const { data } = await client.get(`products/${productId}`);
+  return isPesosProduct((data as { tags: { slug: string }[] }).tags) ? "ARS" : "USD";
 }

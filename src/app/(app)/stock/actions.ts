@@ -10,8 +10,13 @@ import {
   registerPurchase,
   updateArticle,
 } from "@/lib/services/stock";
-import { linkWcProduct, updateOnlineSaleSettings, uploadArticleImage } from "@/lib/services/online-sale";
-import { searchWcProducts } from "@/lib/woocommerce/search";
+import {
+  linkWcProduct,
+  setWebCurrency,
+  updateOnlineSaleSettings,
+  uploadArticleImage,
+} from "@/lib/services/online-sale";
+import { getWcProductCurrency, searchWcProducts } from "@/lib/woocommerce/search";
 import { publishArticle } from "@/lib/woocommerce/sync";
 import { recalculateAutoPrices } from "@/lib/services/pricing";
 
@@ -126,6 +131,9 @@ export async function searchWcProductsAction(query: string) {
 /** Vincula con un producto existente de la web y, si se vende online con precio, le sube el precio. */
 export async function linkWcProductAction(articleId: string, productId: number) {
   await linkWcProduct(articleId, productId);
+  await setWebCurrency(articleId, await getWcProductCurrency(productId));
+  // El precio automático depende de la moneda de la web: recalcular antes de publicar.
+  await recalculateAutoPrices();
   const article = await getArticle(articleId);
   if (article?.sell_online && article.sale_price) {
     await publishArticle(articleId);

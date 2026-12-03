@@ -50,7 +50,7 @@ export async function POST(request: Request) {
             flexDirection: "column",
             width: "100%",
             height: "100%",
-            padding: "80px 64px 64px",
+            padding: "130px 64px 90px",
             color: INK,
           }}
         >
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
             </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 56, flexGrow: 1 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 40, flexGrow: 1 }}>
             {page.items.map((it, i) => (
               <div
                 key={i}
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  padding: "18px 32px",
+                  padding: "12px 32px",
                   borderRadius: 28,
                   background: "rgba(255,255,255,0.88)",
                   border: it.featured ? `5px solid ${ORANGE}` : "5px solid rgba(255,255,255,0)",
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
                 }}
               >
                 <div style={{ display: "flex", flexDirection: "column", maxWidth: 600 }}>
-                  <div style={{ fontSize: 40, fontWeight: 700 }}>{it.model}</div>
+                  <div style={{ fontSize: 38, fontWeight: 700 }}>{it.model}</div>
                   {it.detail && <div style={{ fontSize: 28, color: MUTED, marginTop: 4 }}>{it.detail}</div>}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
@@ -111,8 +111,8 @@ export async function POST(request: Request) {
               display: "flex",
               justifyContent: "center",
               gap: 28,
-              marginTop: 32,
-              padding: "22px 32px",
+              marginTop: 28,
+              padding: "20px 32px",
               borderRadius: 999,
               background: INK,
               color: "white",

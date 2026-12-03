@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  FileSpreadsheet,
+  Images,
   FileText,
   Lightbulb,
   Package,
@@ -23,7 +23,7 @@ const NAV_ITEMS = [
   { href: "/finanzas", label: "Finanzas", icon: Wallet },
   { href: "/recomendaciones", label: "Recomendaciones", icon: Lightbulb },
   { href: "/precios", label: "Precios", icon: Tag },
-  { href: "/importar-excel", label: "Importar Excel", icon: FileSpreadsheet },
+  { href: "/lista-precios", label: "Lista de precios", icon: Images },
 ];
 
 export function MainNav({ className }: { className?: string }) {

@@ -11,7 +11,12 @@ import { blurOnWheel } from "@/lib/blur-on-wheel";
 import { readPriceListAction, type CompetitorOfferLite } from "@/app/(app)/lista-precios/actions";
 import type { PriceListItem } from "@/lib/price-list/items";
 import { arsPrice, competitorForItem, suggestPrice } from "@/lib/price-list/pricing";
-import { DEFAULT_STORY_TITLE, storyPages } from "@/lib/price-list/story";
+import {
+  DEFAULT_STORY_SUBTITLE,
+  DEFAULT_STORY_TITLE,
+  DEFAULT_STORY_WARRANTY,
+  storyPages,
+} from "@/lib/price-list/story";
 import type { CompetitorStore } from "@/lib/supabase/types";
 
 const STORE_LABELS: Record<CompetitorStore, string> = {
@@ -32,6 +37,8 @@ export function PriceListEditor({ today }: { today: string }) {
   const [dollar, setDollar] = useState<number | null>(null);
   const [rounding, setRounding] = useState(1000);
   const [title, setTitle] = useState(DEFAULT_STORY_TITLE);
+  const [subtitle, setSubtitle] = useState(DEFAULT_STORY_SUBTITLE);
+  const [warranty, setWarranty] = useState(DEFAULT_STORY_WARRANTY);
   const [error, setError] = useState<string | null>(null);
   const [stories, setStories] = useState<Story[]>([]);
   const [reading, startReading] = useTransition();
@@ -96,7 +103,7 @@ export function PriceListEditor({ today }: { today: string }) {
     setError(null);
     setGenerating(true);
     try {
-      const pages = storyPages(valid, { dollar, rounding, title, date: today });
+      const pages = storyPages(valid, { dollar, rounding, title, subtitle, warranty, date: today });
       const result: Story[] = [];
       for (const page of pages) {
         const res = await fetch("/lista-precios/historia", {
@@ -286,7 +293,28 @@ export function PriceListEditor({ today }: { today: string }) {
             <div className="flex flex-wrap items-end gap-3">
               <div className="space-y-2">
                 <Label htmlFor="story_title">Título</Label>
-                <Input id="story_title" value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} className="w-72" />
+                <Input id="story_title" value={title} maxLength={30} onChange={(e) => setTitle(e.target.value)} className="w-48" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="story_subtitle">Subtítulo (azul)</Label>
+                <Input
+                  id="story_subtitle"
+                  value={subtitle}
+                  maxLength={30}
+                  onChange={(e) => setSubtitle(e.target.value)}
+                  placeholder="Ej. Usados premium"
+                  className="w-48"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="story_warranty">Garantía (vacío = no se muestra)</Label>
+                <Input
+                  id="story_warranty"
+                  value={warranty}
+                  maxLength={60}
+                  onChange={(e) => setWarranty(e.target.value)}
+                  className="w-80"
+                />
               </div>
               <Button onClick={generate} disabled={generating}>
                 {generating ? <Loader2 className="animate-spin" /> : <ImagePlus />}

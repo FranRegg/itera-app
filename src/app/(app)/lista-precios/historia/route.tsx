@@ -9,24 +9,58 @@ export const runtime = "nodejs";
 
 const ASSETS = join(process.cwd(), "src", "assets");
 
-let assets: Promise<{ bg: string; logo: string; regular: Buffer; bold: Buffer }> | null = null;
-function loadAssets() {
+const FONT_FILES = [
+  { file: "OpenSans-400-normal.woff", weight: 400, style: "normal" },
+  { file: "OpenSans-600-normal.woff", weight: 600, style: "normal" },
+  { file: "OpenSans-700-normal.woff", weight: 700, style: "normal" },
+  { file: "OpenSans-700-italic.woff", weight: 700, style: "italic" },
+  { file: "OpenSans-800-italic.woff", weight: 800, style: "italic" },
+] as const;
+
+type Assets = {
+  bg: string;
+  logo: string;
+  fonts: { name: string; data: Buffer; weight: 400 | 600 | 700 | 800; style: "normal" | "italic" }[];
+};
+
+let assets: Promise<Assets> | null = null;
+function loadAssets(): Promise<Assets> {
   assets ??= Promise.all([
     readFile(join(ASSETS, "story-bg.jpg")),
     readFile(join(ASSETS, "story-logo.png")),
-    readFile(join(ASSETS, "fonts", "Geist-Regular.ttf")),
-    readFile(join(ASSETS, "fonts", "Geist-Bold.ttf")),
-  ]).then(([bg, logo, regular, bold]) => ({
+    ...FONT_FILES.map((f) => readFile(join(ASSETS, "fonts", f.file))),
+  ]).then(([bg, logo, ...fonts]) => ({
     bg: `data:image/jpeg;base64,${bg.toString("base64")}`,
     logo: `data:image/png;base64,${logo.toString("base64")}`,
-    regular,
-    bold,
+    fonts: fonts.map((data, i) => ({
+      name: "Open Sans",
+      data,
+      weight: FONT_FILES[i].weight,
+      style: FONT_FILES[i].style,
+    })),
   }));
   return assets;
 }
 
 const INK = "#0f172a";
 const MUTED = "#475569";
+const BLUE = "#1a8bd6";
+
+/** La palabra "Garantía" va en azul, como en la plantilla. */
+function Warranty({ text }: { text: string }) {
+  const parts = text.split(/(garant[ií]a)/i);
+  return (
+    <div style={{ display: "flex", fontSize: 40, fontWeight: 800, fontStyle: "italic" }}>
+      {parts.map((p, i) =>
+        p ? (
+          <span key={i} style={{ color: /^garant[ií]a$/i.test(p) ? BLUE : INK, whiteSpace: "pre" }}>
+            {p}
+          </span>
+        ) : null,
+      )}
+    </div>
+  );
+}
 
 /** Historia de Instagram (1080×1920) con una página de la lista de precios. */
 export async function POST(request: Request) {
@@ -36,11 +70,11 @@ export async function POST(request: Request) {
 
   const page = parseStoryPage(await request.json().catch(() => null));
   if (!page) return new Response("Datos inválidos", { status: 400 });
-  const { bg, logo, regular, bold } = await loadAssets();
+  const { bg, logo, fonts } = await loadAssets();
 
   return new ImageResponse(
     (
-      <div style={{ width: 1080, height: 1920, display: "flex", position: "relative", fontFamily: "Geist" }}>
+      <div style={{ width: 1080, height: 1920, display: "flex", position: "relative", fontFamily: "Open Sans" }}>
         {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
         <img src={bg} width={1080} height={1920} style={{ position: "absolute", top: 0, left: 0 }} />
         <div
@@ -49,23 +83,41 @@ export async function POST(request: Request) {
             flexDirection: "column",
             width: "100%",
             height: "100%",
-            padding: "140px 80px 110px",
+            padding: "96px 80px 90px",
             color: INK,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={logo} width={130} height={130} alt={SHOP.name} />
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ fontSize: 66, fontWeight: 700, lineHeight: 1.05, letterSpacing: -1 }}>{page.title}</div>
-              <div style={{ display: "flex", fontSize: 32, color: MUTED, marginTop: 8 }}>
-                {page.date}
-                {page.pages > 1 ? `  ·  ${page.page} de ${page.pages}` : ""}
+            <img src={logo} width={270} height={170} alt={SHOP.name} />
+            <div style={{ fontSize: 60, fontWeight: 800, fontStyle: "italic", marginTop: 14, lineHeight: 1.1 }}>
+              {page.title}
+            </div>
+            {page.subtitle && (
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                <div style={{ width: 380, height: 3, background: INK, marginTop: 8 }} />
+                <div
+                  style={{
+                    fontSize: 44,
+                    fontWeight: 800,
+                    fontStyle: "italic",
+                    color: BLUE,
+                    letterSpacing: 2,
+                    marginTop: 4,
+                    textTransform: "uppercase",
+                  }}
+                >
+                  {page.subtitle}
+                </div>
               </div>
+            )}
+            <div style={{ display: "flex", fontSize: 24, color: MUTED, marginTop: 6 }}>
+              {page.date}
+              {page.pages > 1 ? `  ·  ${page.page} de ${page.pages}` : ""}
             </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", marginTop: 56, flexGrow: 1 }}>
+          <div style={{ display: "flex", flexDirection: "column", marginTop: 20, flexGrow: 1, justifyContent: "center" }}>
             {page.items.map((it, i) => (
               <div
                 key={i}
@@ -73,39 +125,39 @@ export async function POST(request: Request) {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  padding: "20px 0",
+                  padding: "10px 0",
                   borderTop: i === 0 ? "none" : "2px solid rgba(15,23,42,0.12)",
                 }}
               >
-                <div style={{ display: "flex", flexDirection: "column", maxWidth: 600 }}>
-                  <div style={{ fontSize: 40, fontWeight: 700 }}>{it.model}</div>
-                  {it.detail && <div style={{ fontSize: 28, color: MUTED, marginTop: 4 }}>{it.detail}</div>}
+                <div style={{ display: "flex", flexDirection: "column", maxWidth: 620 }}>
+                  <div style={{ fontSize: 36, fontWeight: 700, lineHeight: 1.2 }}>{it.model}</div>
+                  {it.detail && <div style={{ fontSize: 25, color: MUTED }}>{it.detail}</div>}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-                  <div style={{ fontSize: 46, fontWeight: 700 }}>{it.usd}</div>
-                  {it.ars && <div style={{ fontSize: 28, color: MUTED, marginTop: 2 }}>{it.ars}</div>}
+                  <div style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.2 }}>{it.usd}</div>
+                  {it.ars && <div style={{ fontSize: 25, color: MUTED }}>{it.ars}</div>}
                 </div>
               </div>
             ))}
           </div>
 
-          <div style={{ display: "flex", justifyContent: "center", gap: 24, fontSize: 30, color: INK }}>
-            <span>WhatsApp {SHOP.whatsapp}</span>
-            <span style={{ color: MUTED }}>·</span>
-            <span>{SHOP.instagram}</span>
-            <span style={{ color: MUTED }}>·</span>
-            <span>{SHOP.web}</span>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 20 }}>
+            {page.warranty && <Warranty text={page.warranty} />}
+            <div style={{ fontSize: 30, fontWeight: 700, fontStyle: "italic", marginTop: 10 }}>
+              Con la compra te incluimos:
+            </div>
+            <div style={{ fontSize: 30, fontWeight: 700, fontStyle: "italic" }}>Funda y Templado</div>
+            <div style={{ display: "flex", gap: 20, fontSize: 24, fontWeight: 600, color: MUTED, marginTop: 14 }}>
+              <span>WhatsApp {SHOP.whatsapp}</span>
+              <span>·</span>
+              <span>{SHOP.instagram}</span>
+              <span>·</span>
+              <span>{SHOP.web}</span>
+            </div>
           </div>
         </div>
       </div>
     ),
-    {
-      width: 1080,
-      height: 1920,
-      fonts: [
-        { name: "Geist", data: regular, weight: 400, style: "normal" },
-        { name: "Geist", data: bold, weight: 700, style: "normal" },
-      ],
-    },
+    { width: 1080, height: 1920, fonts },
   );
 }

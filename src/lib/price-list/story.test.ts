@@ -14,11 +14,20 @@ describe("storyPages", () => {
     const pages = storyPages(Array.from({ length: 12 }, (_, i) => item(i + 1)), {
       dollar: 1500,
       rounding: 1000,
-      title: "Equipos disponibles",
+      title: "iPhones",
+      subtitle: " Usados ",
+      warranty: "1 Año de Garantía Oficial Apple",
       date: "03/12/2026",
     });
     expect(pages).toHaveLength(2);
-    expect(pages[1]).toMatchObject({ page: 2, pages: 2, title: "Equipos disponibles", date: "03/12/2026" });
+    expect(pages[1]).toMatchObject({
+      page: 2,
+      pages: 2,
+      title: "iPhones",
+      subtitle: "Usados",
+      warranty: "1 Año de Garantía Oficial Apple",
+      date: "03/12/2026",
+    });
     expect(pages[0].items[0]).toEqual({
       model: "iPhone 1",
       detail: "128GB · Batería 87% · Negro",
@@ -28,9 +37,10 @@ describe("storyPages", () => {
     expect(pages[1].items).toHaveLength(2);
   });
   it("sin dólar no muestra pesos", () => {
-    const [page] = storyPages([item(2)], { dollar: null, rounding: 1000, title: "", date: "" });
+    const [page] = storyPages([item(2)], { dollar: null, rounding: 1000, title: "", subtitle: "", warranty: "", date: "" });
     expect(page.items[0].ars).toBeNull();
-    expect(page.title).toBe("Equipos disponibles");
+    expect(page.title).toBe("iPhones");
+    expect(page.warranty).toBe("");
   });
 });
 
@@ -48,7 +58,8 @@ describe("parseStoryPage", () => {
         ars: null,
       })),
     });
-    expect(page?.title).toHaveLength(40);
+    expect(page?.title).toHaveLength(30);
+    expect(page?.subtitle).toBe("");
     expect(page?.items).toHaveLength(12);
   });
   it("inválido → null", () => {

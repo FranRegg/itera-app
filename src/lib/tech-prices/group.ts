@@ -58,7 +58,7 @@ export function groupVariations(
     let row = groups.get(id);
     if (!row) {
       const parts = [storageLabel(storageGb)];
-      if (screen) parts.push(`${screen}"`);
+      if (screen && !base.screen) parts.push(`${screen}"`);
       if (ramGb) parts.push(`${ramGb}GB RAM`);
       row = {
         productId: product.id,

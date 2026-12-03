@@ -38,7 +38,12 @@ describe("parseScreen", () => {
     expect(parseScreen('11"')).toBe("11");
     expect(parseScreen("11''")).toBe("11");
     expect(parseScreen("13″")).toBe("13");
-    expect(parseScreen("8.3″")).toBe("8.3");
+    expect(parseScreen("8.3″")).toBe("8");
+  });
+  it("redondea a pulgadas enteras (13,6\" = 13\")", () => {
+    expect(parseScreen('13,6"')).toBe("13");
+    expect(parseScreen("15.3″")).toBe("15");
+    expect(parseScreen("13", { attribute: true })).toBe("13");
   });
   it("acepta el número solo si es valor de atributo", () => {
     expect(parseScreen("11", { attribute: true })).toBe("11");
@@ -61,6 +66,8 @@ describe("normalizeModel", () => {
     expect(normalizeModel("ipad", "iPad Pro M5 11''")).toEqual({ model: "pro m5", screen: "11" });
     expect(normalizeModel("ipad", "iPad 11 A16 11″")).toEqual({ model: "11 a16", screen: "11" });
     expect(normalizeModel("ipad", "iPad 11 A16")).toEqual({ model: "11 a16", screen: null });
+    expect(normalizeModel("ipad", "iPad 11").model).toBe("11 a16");
+    expect(normalizeModel("iphone", "iPhone 11").model).toBe("11");
   });
   it("MacBook: con cualquier comilla y sin la familia", () => {
     expect(normalizeModel("macbook", 'MacBook Air M5 13"')).toEqual({ model: "air m5", screen: "13" });

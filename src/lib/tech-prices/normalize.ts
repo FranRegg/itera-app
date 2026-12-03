@@ -28,11 +28,17 @@ export function parseRamGb(text: string): number | null {
 const INCH = `(?:"|''|″|”|“)`;
 const SCREEN_RE = new RegExp(`(\\d{1,2}(?:[.,]\\d)?)\\s*${INCH}`);
 
-/** Pantalla en pulgadas ("11", "8.3"). Un número suelto solo cuenta si es valor de atributo. */
+const wholeInches = (n: string) => String(Math.trunc(Number(n.replace(",", "."))));
+
+/**
+ * Pantalla en pulgadas enteras ("13,6″" → "13"): las tiendas mezclan el tamaño comercial
+ * (13", 15") con el exacto (13,6", 15,3"). Un número suelto solo cuenta si es valor de atributo.
+ */
 export function parseScreen(text: string, opts: { attribute?: boolean } = {}): string | null {
   const m = text.match(SCREEN_RE);
-  if (m) return m[1].replace(",", ".");
-  if (opts.attribute && /^\s*\d{1,2}(?:[.,]\d)?\s*$/.test(text)) return text.trim().replace(",", ".");
+  if (m) return wholeInches(m[1]);
+  const bare = text.match(/^\s*(\d{1,2}(?:[.,]\d)?)\s*$/);
+  if (opts.attribute && bare) return wholeInches(bare[1]);
   return null;
 }
 
@@ -42,9 +48,10 @@ const FAMILY_WORDS: Record<TechFamily, RegExp> = {
   macbook: /\bmac\s*book\b/g,
 };
 
-// Mismo producto con nombres distintos según la tienda.
+// Mismo producto con nombres distintos según la tienda (clave: "familia|modelo").
 const ALIASES: Record<string, string> = {
-  "17 air": "air",
+  "iphone|17 air": "air",
+  "ipad|11": "11 a16",
 };
 
 /** Modelo normalizado (minúsculas, sin familia, almacenamiento, paréntesis ni pantalla) y la pantalla aparte. */
@@ -63,7 +70,7 @@ export function normalizeModel(
   s = s.replace(FAMILY_WORDS[family], " ");
   s = s.replace(/\bapple\b/g, " ");
   s = s.replace(/\s+/g, " ").trim();
-  return { model: ALIASES[s] ?? s, screen };
+  return { model: ALIASES[`${family}|${s}`] ?? s, screen };
 }
 
 /** Clave de agrupación/búsqueda: familia, modelo y almacenamiento (pantalla y RAM se comparan aparte). */

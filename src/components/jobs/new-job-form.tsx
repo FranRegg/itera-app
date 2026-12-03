@@ -16,7 +16,8 @@ import {
 import { paymentsTotalArs, type JobPaymentInput } from "@/lib/jobs/job-payments";
 import { blurOnWheel } from "@/lib/blur-on-wheel";
 import { createJobAction } from "@/app/(app)/trabajos/actions";
-import type { Currency } from "@/lib/supabase/types";
+import { JOB_STATUSES, jobStatusLabel } from "@/lib/jobs/job-status";
+import type { Currency, JobStatus } from "@/lib/supabase/types";
 
 export type PickerArticle = {
   id: string;
@@ -65,11 +66,11 @@ export function NewJobForm({
   const [clientName, setClientName] = useState("");
   const [city, setCity] = useState("");
   const [notes, setNotes] = useState("");
+  const [status, setStatus] = useState<JobStatus>("in_progress");
+  const [agreedPrice, setAgreedPrice] = useState<number | null>(null);
   const [dolarCompra, setDolarCompra] = useState<number | null>(defaultDolarCompra);
   const [dolarVenta, setDolarVenta] = useState<number | null>(defaultDolarVenta);
-  const [payments, setPayments] = useState<PaymentRow[]>(() => [
-    { key: 0, accountId: accounts[0]?.id ?? "", amount: null, rate: null },
-  ]);
+  const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [manualLabor, setManualLabor] = useState<number | null>(null);
   const [parts, setParts] = useState<PartRow[]>([]);
   const [costs, setCosts] = useState<CostRow[]>([]);
@@ -150,6 +151,8 @@ export function NewJobForm({
       })),
       costs: costs.map((c) => ({ description: c.description, amount: c.amount })),
       payments: paymentInputs,
+      status,
+      agreedPrice,
     };
   }
 
@@ -238,6 +241,33 @@ export function NewJobForm({
                 onChange={(e) => setDolarVenta(toNumber(e.target.value))}
               />
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="status">Estado</Label>
+            <select
+              id="status"
+              className={`${selectClass} w-full`}
+              value={status}
+              onChange={(e) => setStatus(e.target.value as JobStatus)}
+            >
+              {JOB_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {jobStatusLabel(s)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="agreed_price">Precio acordado ($, opcional)</Label>
+            <Input
+              id="agreed_price"
+              type="number"
+              min="0"
+              step="any"
+              onWheel={blurOnWheel}
+              value={agreedPrice ?? ""}
+              onChange={(e) => setAgreedPrice(toNumber(e.target.value))}
+            />
           </div>
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="notes">Observaciones</Label>
@@ -416,7 +446,7 @@ export function NewJobForm({
           )}
           {payments.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              Sin cobros: el trabajo se guarda con total $0.
+              Sin cobros por ahora: se pueden agregar después desde la ficha del trabajo.
             </p>
           )}
           {payments.map((payment) => {

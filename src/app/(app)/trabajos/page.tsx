@@ -1,3 +1,4 @@
+import { SearchField } from "@/components/layout/search-field";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/layout/stat-card";
 import Link from "next/link";
@@ -76,18 +77,13 @@ export default async function TrabajosPage({
       </div>
 
       <Card>
-        <CardContent className="pt-6">
-          <form className="flex flex-wrap gap-3" method="get">
-            <input
-              name="q"
-              placeholder="Buscar por trabajo, cliente u observación..."
-              defaultValue={q}
-              className="h-9 w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
+        <CardContent>
+          <form className="flex flex-wrap items-center gap-3" method="get">
+            <SearchField placeholder="Buscar por trabajo, cliente u observación..." defaultValue={q} />
             <AutoSubmitSelect
               name="ciudad"
               defaultValue={ciudad ?? ""}
-              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-9 rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Todas las ciudades</option>
               {cities.map((city) => (
@@ -99,13 +95,13 @@ export default async function TrabajosPage({
             <AutoSubmitSelect
               name="estado"
               defaultValue={estado ?? ""}
-              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-9 rounded-lg border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="">Todos los estados</option>
               <option value="en-curso">En curso</option>
               <option value="entregados">Entregados</option>
             </AutoSubmitSelect>
-            <Button type="submit" variant="secondary" size="sm">
+            <Button type="submit" size="sm">
               Buscar
             </Button>
           </form>
@@ -145,7 +141,7 @@ export default async function TrabajosPage({
                     {formatDate(job.job_date)}
                   </TableCell>
                   <TableCell className="max-w-md">
-                    <Link href={`/trabajos/${job.id}`} className="font-medium hover:underline">
+                    <Link href={`/trabajos/${job.id}`} className="font-medium text-foreground transition-colors hover:text-primary">
                       {job.description ?? "—"}
                     </Link>
                     {job.notes && (

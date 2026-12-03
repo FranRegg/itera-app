@@ -48,7 +48,7 @@ export default async function FacturasPage() {
               {invoices.map((invoice) => (
                 <TableRow key={invoice.id}>
                   <TableCell>
-                    <Link href={`/facturas/${invoice.id}`} className="hover:underline">
+                    <Link href={`/facturas/${invoice.id}`} className="font-medium text-foreground transition-colors hover:text-primary">
                       {new Date(invoice.invoice_date).toLocaleDateString("es-AR")}
                     </Link>
                   </TableCell>
@@ -56,7 +56,14 @@ export default async function FacturasPage() {
                     {invoice.supplier_name ?? "—"}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={invoice.status === "confirmed" ? "default" : "secondary"}>
+                    <Badge
+                      variant="outline"
+                      className={
+                        invoice.status === "confirmed"
+                          ? "border-green-200 bg-green-50 text-green-700"
+                          : "border-amber-200 bg-amber-50 text-amber-700"
+                      }
+                    >
                       {invoice.status === "confirmed" ? "Confirmada" : "Borrador"}
                     </Badge>
                   </TableCell>

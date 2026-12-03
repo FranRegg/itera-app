@@ -1,9 +1,10 @@
+import { SearchField } from "@/components/layout/search-field";
+import { StockBadge } from "@/components/stock/stock-badge";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/layout/stat-card";
 import Link from "next/link";
 import { listArticles, listCategories } from "@/lib/services/stock";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -51,14 +52,9 @@ export default async function StockPage({
       </div>
 
       <Card>
-        <CardContent className="pt-6">
-          <form className="flex flex-wrap gap-3" method="get">
-            <input
-              name="q"
-              placeholder="Buscar por nombre..."
-              defaultValue={q}
-              className="h-9 w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
+        <CardContent>
+          <form className="flex flex-wrap items-center gap-3" method="get">
+            <SearchField placeholder="Buscar por nombre..." defaultValue={q} />
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -68,7 +64,7 @@ export default async function StockPage({
               />
               Solo stock bajo
             </label>
-            <Button type="submit" variant="secondary" size="sm">
+            <Button type="submit" size="sm">
               Filtrar
             </Button>
           </form>
@@ -96,11 +92,10 @@ export default async function StockPage({
                 </TableRow>
               )}
               {articles.map((article) => {
-                const isLow = article.stock_actual <= article.stock_minimo;
                 return (
                   <TableRow key={article.id}>
                     <TableCell>
-                      <Link href={`/stock/${article.id}`} className="font-medium hover:underline">
+                      <Link href={`/stock/${article.id}`} className="font-medium text-foreground transition-colors hover:text-primary">
                         {article.name}
                       </Link>
                       {article.sku && (
@@ -111,9 +106,11 @@ export default async function StockPage({
                       {categoryName(article.category_id)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Badge variant={isLow ? "destructive" : "secondary"}>
-                        {article.stock_actual} {article.unit}
-                      </Badge>
+                      <StockBadge
+                        actual={article.stock_actual}
+                        minimo={article.stock_minimo}
+                        unit={article.unit}
+                      />
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
                       {article.stock_minimo}

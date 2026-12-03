@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paymentArs, paymentsTotalArs, validatePayments } from "./job-payments";
+import { paymentArs, paymentsTotalArs, validateAddPayment, validatePayments } from "./job-payments";
 
 const accounts = [
   { id: "ars", currency: "ARS" as const },
@@ -64,5 +64,37 @@ describe("validatePayments", () => {
         accounts
       )
     ).toEqual([]);
+  });
+});
+
+describe("validateAddPayment", () => {
+  const accts = [
+    { id: "ars", currency: "ARS" as const },
+    { id: "usd", currency: "USD" as const },
+  ];
+
+  it("cobro en pesos válido", () => {
+    expect(
+      validateAddPayment({ accountId: "ars", amount: 20000, rate: null, date: "2026-12-02" }, accts)
+    ).toEqual({
+      ok: true,
+      payment: { account_id: "ars", amount: 20000, exchange_rate: 1, tx_date: "2026-12-02" },
+    });
+  });
+
+  it("cobro en dólares usa la cotización", () => {
+    const result = validateAddPayment({ accountId: "usd", amount: 20, rate: 1300, date: "2026-12-02" }, accts);
+    expect(result.ok && result.payment.exchange_rate).toBe(1300);
+  });
+
+  it("errores: cuenta, monto, cotización y fecha", () => {
+    expect(validateAddPayment({ accountId: "x", amount: 0, rate: null, date: "" }, accts)).toEqual({
+      ok: false,
+      errors: ["Elegí una cuenta.", "El monto tiene que ser mayor a 0.", "La fecha es obligatoria."],
+    });
+    expect(validateAddPayment({ accountId: "usd", amount: 10, rate: null, date: "2026-12-02" }, accts)).toEqual({
+      ok: false,
+      errors: ["Cargá la cotización del dólar."],
+    });
   });
 });

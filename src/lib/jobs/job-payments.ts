@@ -38,3 +38,35 @@ export function validatePayments(payments: JobPaymentInput[], accounts: PaymentA
   });
   return errors;
 }
+
+/** Cobro agregado desde la ficha del trabajo. */
+export type AddPaymentInput = JobPaymentInput & { date: string };
+
+/** Argumentos de fn_add_job_payment (sin el id del trabajo). */
+export type AddPaymentPayload = { account_id: string; amount: number; exchange_rate: number; tx_date: string };
+
+export function validateAddPayment(
+  input: AddPaymentInput,
+  accounts: PaymentAccount[]
+): { ok: true; payment: AddPaymentPayload } | { ok: false; errors: string[] } {
+  const errors: string[] = [];
+  const account = accounts.find((a) => a.id === input.accountId);
+  if (!account) errors.push("Elegí una cuenta.");
+  const amountOk = input.amount !== null && Number.isFinite(input.amount) && input.amount > 0;
+  if (!amountOk) errors.push("El monto tiene que ser mayor a 0.");
+  if (account?.currency === "USD" && !(input.rate !== null && input.rate > 0)) {
+    errors.push("Cargá la cotización del dólar.");
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) errors.push("La fecha es obligatoria.");
+  if (errors.length > 0) return { ok: false, errors };
+
+  return {
+    ok: true,
+    payment: {
+      account_id: input.accountId,
+      amount: input.amount as number,
+      exchange_rate: account?.currency === "USD" ? (input.rate as number) : 1,
+      tx_date: input.date,
+    },
+  };
+}

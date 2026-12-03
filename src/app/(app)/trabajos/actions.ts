@@ -10,8 +10,10 @@ import {
   getJob,
   updateAgreedPrice,
   updateJob,
+  updateJobSheet,
   updateJobStatus,
 } from "@/lib/services/jobs";
+import { validateJobSheet, type JobSheetInput } from "@/lib/jobs/job-sheet";
 import { validateAddPayment, type AddPaymentInput } from "@/lib/jobs/job-payments";
 import { isJobStatus } from "@/lib/jobs/job-status";
 import type { JobStatus } from "@/lib/supabase/types";
@@ -22,14 +24,21 @@ import { validateJobInput, type JobFormInput } from "@/lib/jobs/job-input";
  * Valida de nuevo (por si el cliente se salteó la validación) y guarda.
  * Los errores esperables se devuelven; si sale bien, redirige al detalle.
  */
-export async function createJobAction(input: JobFormInput): Promise<{ errors: string[] }> {
+export async function createJobAction(
+  input: JobFormInput,
+  sheetInput: JobSheetInput,
+): Promise<{ errors: string[] }> {
   const accounts = await listAccounts();
   const result = validateJobInput(input, accounts);
-  if (!result.ok) return { errors: result.errors };
+  const sheet = validateJobSheet(sheetInput);
+  if (!result.ok || !sheet.ok) {
+    return { errors: [...(result.ok ? [] : result.errors), ...(sheet.ok ? [] : sheet.errors)] };
+  }
 
   let id: string;
   try {
     id = await createJob(result.payload);
+    await updateJobSheet(id, sheet.sheet);
   } catch (err) {
     console.error("[trabajos] no se pudo crear el trabajo:", err);
     return { errors: ["No se pudo guardar el trabajo. Probá de nuevo."] };
@@ -94,14 +103,22 @@ export async function setAgreedPriceAction(jobId: string, agreedPrice: number | 
   return { errors: [] };
 }
 
-export async function updateJobAction(jobId: string, input: JobFormInput): Promise<{ errors: string[] }> {
+export async function updateJobAction(
+  jobId: string,
+  input: JobFormInput,
+  sheetInput: JobSheetInput,
+): Promise<{ errors: string[] }> {
   const job = await getJob(jobId);
   if (!job) return { errors: ["El trabajo ya no existe."] };
   const result = validateJobInput(input, [], { fixedTotal: Number(job.total_charged) });
-  if (!result.ok) return { errors: result.errors };
+  const sheet = validateJobSheet(sheetInput);
+  if (!result.ok || !sheet.ok) {
+    return { errors: [...(result.ok ? [] : result.errors), ...(sheet.ok ? [] : sheet.errors)] };
+  }
 
   try {
     await updateJob(jobId, result.payload);
+    await updateJobSheet(jobId, sheet.sheet);
   } catch (err) {
     console.error("[trabajos] no se pudo editar el trabajo:", err);
     return { errors: ["No se pudieron guardar los cambios. Probá de nuevo."] };

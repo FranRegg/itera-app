@@ -5,6 +5,7 @@ import { listAccounts } from "@/lib/services/finance";
 import { NewJobForm } from "@/components/jobs/new-job-form";
 import { jobToFormInput, stockForEdit } from "@/lib/jobs/job-edit";
 import { todayInArgentina } from "@/lib/dates";
+import { sheetFormFromJob } from "@/lib/jobs/job-sheet";
 
 function num(value: unknown): number | null {
   return value === null || value === undefined ? null : Number(value);
@@ -68,6 +69,7 @@ export default async function EditarTrabajoPage({ params }: { params: Promise<{ 
           fixedTotal: Number(job.total_charged),
           status: job.status,
           agreedPrice: num(job.agreed_price),
+          sheet: sheetFormFromJob(job),
           initial,
         }}
       />

@@ -4,6 +4,9 @@ import type { Currency, Job, JobCost, JobPart, JobStatus } from "@/lib/supabase/
 import type { JobPayload } from "@/lib/jobs/job-input";
 import type { AddPaymentPayload } from "@/lib/jobs/job-payments";
 import { OPEN_STATUSES, summarizeOpenJobs, type JobFilter } from "@/lib/jobs/job-status";
+import type { JobSheetPayload } from "@/lib/jobs/job-sheet";
+import { deliveryUpdate } from "@/lib/jobs/warranty";
+import { todayInArgentina } from "@/lib/dates";
 
 /**
  * Trabajos ordenados del más reciente al más viejo. La búsqueda matchea
@@ -127,6 +130,37 @@ export async function updateJobStatus(jobId: string, status: JobStatus): Promise
   const supabase = await createClient();
   const { error } = await supabase.from("jobs").update({ status }).eq("id", jobId);
   if (error) throw error;
+  await applyDeliveryIfNeeded(jobId);
+}
+
+/** Guarda equipo, recepción, repuesto, código y (si viene) la garantía cargada a mano. */
+export async function updateJobSheet(jobId: string, sheet: JobSheetPayload): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("jobs").update(sheet).eq("id", jobId);
+  if (error) throw error;
+  await applyDeliveryIfNeeded(jobId);
+}
+
+/**
+ * Si el trabajo está entregado: completa la fecha de entrega y la garantía (si faltan) y borra
+ * el código de desbloqueo.
+ */
+export async function applyDeliveryIfNeeded(jobId: string): Promise<void> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("status, delivered_at, warranty_until, unlock_code")
+    .eq("id", jobId)
+    .single();
+  if (error) throw error;
+  const job = data as Pick<Job, "status" | "delivered_at" | "warranty_until" | "unlock_code">;
+  if (job.status !== "delivered") return;
+  if (job.delivered_at && job.warranty_until && job.unlock_code === null) return;
+  const { error: updateError } = await supabase
+    .from("jobs")
+    .update(deliveryUpdate(job, todayInArgentina()))
+    .eq("id", jobId);
+  if (updateError) throw updateError;
 }
 
 export async function updateAgreedPrice(jobId: string, agreedPrice: number | null): Promise<void> {

@@ -16,6 +16,8 @@ import {
 import { paymentsTotalArs, type JobPaymentInput } from "@/lib/jobs/job-payments";
 import { blurOnWheel } from "@/lib/blur-on-wheel";
 import { createJobAction, updateJobAction } from "@/app/(app)/trabajos/actions";
+import { JobSheetFields } from "@/components/jobs/job-sheet-fields";
+import { sheetFormFromJob, validateJobSheet, type JobSheetForm } from "@/lib/jobs/job-sheet";
 import type { JobFormInitial } from "@/lib/jobs/job-edit";
 import { JOB_STATUSES, jobStatusLabel } from "@/lib/jobs/job-status";
 import type { Currency, JobStatus } from "@/lib/supabase/types";
@@ -69,6 +71,7 @@ export function NewJobForm({
     status: JobStatus;
     agreedPrice: number | null;
     initial: JobFormInitial;
+    sheet: JobSheetForm;
   };
 }) {
   const init = edit?.initial;
@@ -78,6 +81,7 @@ export function NewJobForm({
   const [city, setCity] = useState(init?.city ?? "");
   const [notes, setNotes] = useState(init?.notes ?? "");
   const [status, setStatus] = useState<JobStatus>(edit?.status ?? "in_progress");
+  const [sheet, setSheet] = useState<JobSheetForm>(edit?.sheet ?? sheetFormFromJob(null));
   const [agreedPrice, setAgreedPrice] = useState<number | null>(edit?.agreedPrice ?? null);
   const [dolarCompra, setDolarCompra] = useState<number | null>(init ? init.dolarCompra : defaultDolarCompra);
   const [dolarVenta, setDolarVenta] = useState<number | null>(init ? init.dolarVenta : defaultDolarVenta);
@@ -176,13 +180,16 @@ export function NewJobForm({
     e.preventDefault();
     const input = buildInput();
     const check = validateJobInput(input, accounts, edit ? { fixedTotal: edit.fixedTotal } : undefined);
-    if (!check.ok) {
-      setErrors(check.errors);
+    const sheetCheck = validateJobSheet(sheet);
+    if (!check.ok || !sheetCheck.ok) {
+      setErrors([...(check.ok ? [] : check.errors), ...(sheetCheck.ok ? [] : sheetCheck.errors)]);
       return;
     }
     setErrors([]);
     startTransition(async () => {
-      const result = edit ? await updateJobAction(edit.jobId, input) : await createJobAction(input);
+      const result = edit
+        ? await updateJobAction(edit.jobId, input, sheet)
+        : await createJobAction(input, sheet);
       if (result?.errors.length) setErrors(result.errors);
     });
   }
@@ -301,6 +308,8 @@ export function NewJobForm({
           </div>
         </CardContent>
       </Card>
+
+      <JobSheetFields value={sheet} onChange={setSheet} showWarranty={edit?.status === "delivered"} />
 
       <Card>
         <CardHeader>

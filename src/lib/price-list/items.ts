@@ -8,7 +8,6 @@ export type PriceListItem = {
   color: string | null;
   notes: string | null;
   costUsd: number;
-  featured: boolean;
 };
 
 function text(value: unknown, max = 80): string {
@@ -59,7 +58,6 @@ export function parsePriceList(json: unknown): PriceListItem[] {
       color: titleCase(raw.color),
       notes: text(raw.notes, 60) || null,
       costUsd,
-      featured: raw.featured === true,
     });
   });
   return result;

@@ -3,8 +3,8 @@ import { chunkStories, itemDetail, parsePriceList } from "./items";
 
 const raw = {
   items: [
-    { model: "iPhone 12", storage: "64GB", battery: "100%", color: "ROJO", notes: "", cost: "u$d230", featured: true },
-    { model: "iPhone 13", storage: "128GB", battery: 76, color: "", notes: null, cost: 240, featured: false },
+    { model: "iPhone 12", storage: "64GB", battery: "100%", color: "ROJO", notes: "", cost: "u$d230" },
+    { model: "iPhone 13", storage: "128GB", battery: 76, color: "", notes: null, cost: 240 },
     { model: "iPhone 17", storage: "256 GB", battery: "100", color: "BLANCO", notes: "GARANTIA 10/2027", cost: "u$d930" },
     { model: "iPhone 17 Pro Max", storage: "256GB", battery: 99, color: "SILVER", cost: "u$d1.190" },
     { model: "iPhone 17 Pro Max INGRESANDO..", storage: "512GB", battery: 99, color: "SILVER", cost: null },
@@ -19,8 +19,8 @@ describe("parsePriceList", () => {
     expect(items.map((i) => i.model)).toEqual(["iPhone 12", "iPhone 13", "iPhone 17", "iPhone 17 Pro Max"]);
   });
   it("normaliza costo, almacenamiento, batería y color", () => {
-    expect(items[0]).toMatchObject({ storage: "64GB", battery: 100, color: "Rojo", costUsd: 230, featured: true, notes: null });
-    expect(items[1]).toMatchObject({ battery: 76, color: null, costUsd: 240, featured: false });
+    expect(items[0]).toMatchObject({ storage: "64GB", battery: 100, color: "Rojo", costUsd: 230, notes: null });
+    expect(items[1]).toMatchObject({ battery: 76, color: null, costUsd: 240 });
     expect(items[2]).toMatchObject({ storage: "256GB", notes: "GARANTIA 10/2027", costUsd: 930 });
     expect(items[3].costUsd).toBe(1190);
   });

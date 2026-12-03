@@ -15,7 +15,6 @@ argentino, con su precio de costo. Devolvé una fila por equipo, en el mismo ord
 - notes: cualquier otro dato de la fila (por ejemplo "GARANTIA 10/2027"), o "".
 - cost: el precio en dólares (columna DOLAR / u$d), como texto tal cual ("u$d1.190").
   Ignorá la columna de pesos.
-- featured: true si la fila tiene un emoji de fuego 🔥 u otra marca de destacado.
 Si una fila no tiene precio en dólares (por ejemplo "INGRESANDO"), devolvé cost "".
 No inventes filas ni datos.`;
 
@@ -42,9 +41,8 @@ export async function readPriceList(image: { mimeType: string; data: string }): 
                   color: { type: Type.STRING },
                   notes: { type: Type.STRING },
                   cost: { type: Type.STRING },
-                  featured: { type: Type.BOOLEAN },
                 },
-                required: ["model", "storage", "cost", "featured"],
+                required: ["model", "storage", "cost"],
               },
             },
           },

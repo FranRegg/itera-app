@@ -25,7 +25,6 @@ function loadAssets() {
   return assets;
 }
 
-const ORANGE = "#f97316";
 const INK = "#0f172a";
 const MUTED = "#475569";
 
@@ -50,28 +49,15 @@ export async function POST(request: Request) {
             flexDirection: "column",
             width: "100%",
             height: "100%",
-            padding: "130px 64px 90px",
+            padding: "140px 80px 110px",
             color: INK,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 32 }}>
-            <div
-              style={{
-                display: "flex",
-                width: 150,
-                height: 150,
-                borderRadius: 36,
-                background: "white",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: "0 8px 24px rgba(15,23,42,0.12)",
-              }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={logo} width={128} height={128} alt={SHOP.name} />
-            </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={logo} width={130} height={130} alt={SHOP.name} />
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ fontSize: 64, fontWeight: 700, lineHeight: 1.05 }}>{page.title}</div>
+              <div style={{ fontSize: 66, fontWeight: 700, lineHeight: 1.05, letterSpacing: -1 }}>{page.title}</div>
               <div style={{ display: "flex", fontSize: 32, color: MUTED, marginTop: 8 }}>
                 {page.date}
                 {page.pages > 1 ? `  ·  ${page.page} de ${page.pages}` : ""}
@@ -79,7 +65,7 @@ export async function POST(request: Request) {
             </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 40, flexGrow: 1 }}>
+          <div style={{ display: "flex", flexDirection: "column", marginTop: 56, flexGrow: 1 }}>
             {page.items.map((it, i) => (
               <div
                 key={i}
@@ -87,42 +73,27 @@ export async function POST(request: Request) {
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  padding: "12px 32px",
-                  borderRadius: 28,
-                  background: "rgba(255,255,255,0.88)",
-                  border: it.featured ? `5px solid ${ORANGE}` : "5px solid rgba(255,255,255,0)",
-                  boxShadow: "0 6px 18px rgba(15,23,42,0.10)",
+                  padding: "20px 0",
+                  borderTop: i === 0 ? "none" : "2px solid rgba(15,23,42,0.12)",
                 }}
               >
                 <div style={{ display: "flex", flexDirection: "column", maxWidth: 600 }}>
-                  <div style={{ fontSize: 38, fontWeight: 700 }}>{it.model}</div>
+                  <div style={{ fontSize: 40, fontWeight: 700 }}>{it.model}</div>
                   {it.detail && <div style={{ fontSize: 28, color: MUTED, marginTop: 4 }}>{it.detail}</div>}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-                  <div style={{ fontSize: 46, fontWeight: 700, color: it.featured ? ORANGE : INK }}>{it.usd}</div>
+                  <div style={{ fontSize: 46, fontWeight: 700 }}>{it.usd}</div>
                   {it.ars && <div style={{ fontSize: 28, color: MUTED, marginTop: 2 }}>{it.ars}</div>}
                 </div>
               </div>
             ))}
           </div>
 
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              gap: 28,
-              marginTop: 28,
-              padding: "20px 32px",
-              borderRadius: 999,
-              background: INK,
-              color: "white",
-              fontSize: 30,
-            }}
-          >
+          <div style={{ display: "flex", justifyContent: "center", gap: 24, fontSize: 30, color: INK }}>
             <span>WhatsApp {SHOP.whatsapp}</span>
-            <span style={{ color: ORANGE }}>·</span>
+            <span style={{ color: MUTED }}>·</span>
             <span>{SHOP.instagram}</span>
-            <span style={{ color: ORANGE }}>·</span>
+            <span style={{ color: MUTED }}>·</span>
             <span>{SHOP.web}</span>
           </div>
         </div>

@@ -6,7 +6,6 @@ const item = (n: number) => ({
   storage: "128GB",
   battery: 87,
   color: "Negro",
-  featured: n === 1,
   priceUsd: 1220,
 });
 
@@ -25,7 +24,6 @@ describe("storyPages", () => {
       detail: "128GB · Batería 87% · Negro",
       usd: "US$ 1.220",
       ars: "$1.830.000",
-      featured: true,
     });
     expect(pages[1].items).toHaveLength(2);
   });
@@ -48,12 +46,10 @@ describe("parseStoryPage", () => {
         detail: "128GB",
         usd: "US$ 330",
         ars: null,
-        featured: 1,
       })),
     });
     expect(page?.title).toHaveLength(40);
     expect(page?.items).toHaveLength(12);
-    expect(page?.items[0].featured).toBe(false);
   });
   it("inválido → null", () => {
     expect(parseStoryPage(null)).toBeNull();

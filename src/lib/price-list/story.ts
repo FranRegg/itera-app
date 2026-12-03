@@ -5,14 +5,14 @@ export const STORY_ROWS = 10;
 export const MAX_STORY_ROWS = 12;
 export const DEFAULT_STORY_TITLE = "Equipos disponibles";
 
-export type StoryRow = { model: string; detail: string; usd: string; ars: string | null; featured: boolean };
+export type StoryRow = { model: string; detail: string; usd: string; ars: string | null };
 export type StoryPage = { title: string; date: string; page: number; pages: number; items: StoryRow[] };
 
 const number = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 0 });
 
 /** Historias listas para dibujar: 10 equipos por historia, precios en USD y pesos. */
 export function storyPages(
-  items: (Pick<PriceListItem, "model" | "storage" | "battery" | "color" | "featured"> & { priceUsd: number })[],
+  items: (Pick<PriceListItem, "model" | "storage" | "battery" | "color"> & { priceUsd: number })[],
   opts: { dollar: number | null; rounding: number; title: string; date: string },
 ): StoryPage[] {
   const chunks = chunkStories(items, STORY_ROWS);
@@ -26,7 +26,6 @@ export function storyPages(
       detail: itemDetail(it),
       usd: "US$ " + number.format(it.priceUsd),
       ars: opts.dollar ? "$" + number.format(arsPrice(it.priceUsd, opts.dollar, opts.rounding)) : null,
-      featured: it.featured,
     })),
   }));
 }
@@ -50,7 +49,6 @@ export function parseStoryPage(raw: unknown): StoryPage | null {
       detail: str(it?.detail, 60),
       usd: str(it?.usd, 16),
       ars: str(it?.ars, 20) || null,
-      featured: it?.featured === true,
     })),
   };
 }

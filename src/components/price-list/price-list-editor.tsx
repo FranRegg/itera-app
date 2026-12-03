@@ -20,7 +20,7 @@ const STORE_LABELS: Record<CompetitorStore, string> = {
   hutec: "Hutec",
 };
 
-type Row = PriceListItem & { priceUsd: number; edited: boolean };
+type Row = PriceListItem & { priceUsd: number; edited: boolean; selected: boolean };
 type Story = { url: string; name: string };
 
 const ars = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
@@ -37,6 +37,7 @@ export function PriceListEditor({ today }: { today: string }) {
   const [reading, startReading] = useTransition();
   const [generating, setGenerating] = useState(false);
 
+  const selectedCount = rows.filter((r) => r.selected).length;
   const competitors = useMemo(() => new Map(rows.map((r) => [r.id, competitorForItem(r, offers)])), [rows, offers]);
 
   // Libera las imágenes generadas al reemplazarlas o salir.
@@ -47,6 +48,7 @@ export function PriceListEditor({ today }: { today: string }) {
       ...i,
       priceUsd: suggestPrice(i.costUsd, competitorForItem(i, list)?.priceUsd ?? null),
       edited: false,
+      selected: false,
     }));
   }
 
@@ -86,9 +88,9 @@ export function PriceListEditor({ today }: { today: string }) {
   }
 
   async function generate() {
-    const valid = rows.filter((r) => r.model.trim() && r.priceUsd > 0);
+    const valid = rows.filter((r) => r.selected && r.model.trim() && r.priceUsd > 0);
     if (valid.length === 0) {
-      setError("No hay equipos con precio para la historia.");
+      setError("Tildá en la tabla los equipos que querés en la historia (con precio).");
       return;
     }
     setError(null);
@@ -145,7 +147,7 @@ export function PriceListEditor({ today }: { today: string }) {
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Precio sugerido: 10 USD por debajo del usado más barato de la competencia, entre costo +20 y costo +30;
+              Tildá los equipos que van en la historia. Precio sugerido: 10 USD por debajo del usado más barato de la competencia, entre costo +20 y costo +30;
               sin competencia, costo +25. Recalcular no toca los precios que cambiaste a mano.
               {dollar === null && " Hoy no hay dólar blue cargado: las historias salen sin precio en pesos."}
             </p>
@@ -153,7 +155,20 @@ export function PriceListEditor({ today }: { today: string }) {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead title="Destacado (borde naranja)">Dest.</TableHead>
+                    <TableHead>
+                      <input
+                        type="checkbox"
+                        className="size-4"
+                        checked={rows.length > 0 && rows.every((r) => r.selected)}
+                        onChange={(e) => {
+                          const on = e.target.checked;
+                          setRows((list) => list.map((r) => ({ ...r, selected: on })));
+                          setStories([]);
+                        }}
+                        aria-label="Elegir todos para la historia"
+                        title="Elegir todos"
+                      />
+                    </TableHead>
                     <TableHead>Modelo</TableHead>
                     <TableHead>Almac.</TableHead>
                     <TableHead>Bat. %</TableHead>
@@ -174,9 +189,9 @@ export function PriceListEditor({ today }: { today: string }) {
                           <input
                             type="checkbox"
                             className="size-4"
-                            checked={r.featured}
-                            onChange={(e) => update(r.id, { featured: e.target.checked })}
-                            aria-label="Destacado"
+                            checked={r.selected}
+                            onChange={(e) => update(r.id, { selected: e.target.checked })}
+                            aria-label="Incluir en la historia"
                           />
                         </TableCell>
                         <TableCell>
@@ -277,7 +292,9 @@ export function PriceListEditor({ today }: { today: string }) {
                 {generating ? <Loader2 className="animate-spin" /> : <ImagePlus />}
                 {generating ? "Generando…" : "Generar historias"}
               </Button>
-              <span className="text-sm text-muted-foreground">10 equipos por historia.</span>
+              <span className="text-sm text-muted-foreground">
+                {selectedCount} {selectedCount === 1 ? "equipo elegido" : "equipos elegidos"} · 10 por historia.
+              </span>
             </div>
             {stories.length > 0 && (
               <div className="flex flex-wrap gap-4">

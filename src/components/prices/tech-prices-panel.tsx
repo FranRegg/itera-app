@@ -21,6 +21,7 @@ import {
 import type { CompetitorStore } from "@/lib/supabase/types";
 import type { StoreMatch } from "@/lib/tech-prices/match";
 import { STALE_DAYS } from "@/lib/tech-prices/group";
+import { STORE_NOTES } from "@/lib/tech-prices/stores";
 
 
 export type TechPanelRow = {
@@ -195,8 +196,9 @@ export function TechPricesPanel({
               <TableHead>Producto</TableHead>
               <TableHead className="text-right">Tu precio</TableHead>
               {stores.map((s) => (
-                <TableHead key={s.store} className="text-right">
+                <TableHead key={s.store} className="text-right" title={STORE_NOTES[s.store]}>
                   {s.label}
+                  {STORE_NOTES[s.store] && <span className="text-amber-600">*</span>}
                 </TableHead>
               ))}
               <TableHead className="text-right">Más bajo</TableHead>
@@ -298,6 +300,11 @@ export function TechPricesPanel({
         <span className="text-xs text-muted-foreground">
           Pasá el mouse sobre un precio de la competencia para ver cómo lo llama esa tienda.
         </span>
+      </div>
+      <div className="space-y-0.5 text-xs text-amber-700">
+        {stores.filter((s) => STORE_NOTES[s.store]).map((s) => (
+          <p key={s.store}>* {STORE_NOTES[s.store]}</p>
+        ))}
       </div>
     </div>
   );

@@ -18,6 +18,7 @@ import { suggestPrices } from "@/lib/web-products/suggest";
 import type { ResearchSource } from "@/lib/ai/gemini/product-research";
 import type { StoredOffer } from "@/lib/tech-prices/match";
 import type { CompetitorStore } from "@/lib/supabase/types";
+import { STORE_NOTES } from "@/lib/tech-prices/stores";
 
 const MAX_PHOTOS = 12;
 
@@ -293,8 +294,9 @@ export function NewProductForm() {
                   <tr>
                     <th className="py-1.5 pr-3 font-medium">Configuración</th>
                     {STORES.map((s) => (
-                      <th key={s.store} className="py-1.5 pr-3 text-right font-medium">
+                      <th key={s.store} className="py-1.5 pr-3 text-right font-medium" title={STORE_NOTES[s.store]}>
                         {s.label}
+                        {STORE_NOTES[s.store] && <span className="text-amber-600">*</span>}
                       </th>
                     ))}
                     <th className="w-32 py-1.5 font-medium">Tu precio</th>
@@ -330,6 +332,11 @@ export function NewProductForm() {
                 </tbody>
               </table>
             </div>
+            {STORES.filter((s) => STORE_NOTES[s.store]).map((s) => (
+              <p key={s.store} className="text-xs text-amber-700">
+                * {STORE_NOTES[s.store]}
+              </p>
+            ))}
           </div>
 
           <div className="space-y-3 rounded-xl border bg-card p-4">

@@ -121,3 +121,11 @@ Tus precios y fechas **no** se guardan: se leen en vivo de WooCommerce
   de tu web), agrupamiento por configuración y días sin revisar.
 - Prueba manual: abrir la pestaña, controlar 3–4 filas contra las páginas de la competencia,
   cambiar un precio y verlo en la web.
+
+## Corrección (2026-12-03)
+
+`hutec.com.ar/productos.js` NO es el catálogo vivo: es una copia de respaldo (el archivo tiene
+`planilla: ""` porque el catálogo sale de su sistema interno). Puede tener precios viejos (ej.
+iPhone 18 Pro 256GB: US$ 1.610 en el archivo, US$ 1.400 en su página). Su sistema interno NO se
+lee (decisión del usuario). Decisión: Hutec sigue en la comparación, marcado con un aviso de que
+puede estar desactualizado.

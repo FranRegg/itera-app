@@ -108,3 +108,35 @@ export async function setManualExchangeRate(input: {
 export function toUsd(amount: number, currency: "ARS" | "USD", rate: ExchangeRate): number {
   return currency === "USD" ? amount : amount / rate.usd_ars_sell;
 }
+
+const DOLAR_BLUE_URL = "https://dolarapi.com/v1/dolares/blue";
+
+/**
+ * Blue venta del día, o null si no se pudo obtener uno real de hoy.
+ * Nunca devuelve el fallback: con null el recálculo de precios no corre.
+ */
+export async function getTodayBlueSell(): Promise<number | null> {
+  const rate = await getTodayExchangeRate();
+  const today = new Date().toISOString().slice(0, 10);
+  if (rate.date === today && rate.blue_sell) return rate.blue_sell;
+
+  try {
+    const res = await fetch(DOLAR_BLUE_URL, { cache: "no-store" });
+    if (!res.ok) throw new Error(`dolarapi blue respondió ${res.status}`);
+    const json = (await res.json()) as DolarApiResponse;
+    if (!json.venta) throw new Error("dolarapi blue sin venta");
+
+    if (rate.date === today && rate.id !== "fallback") {
+      const supabase = await createClient();
+      const { error } = await supabase
+        .from("exchange_rates")
+        .update({ blue_buy: json.compra, blue_sell: json.venta })
+        .eq("id", rate.id);
+      if (error) console.error("[fx] no se pudo guardar el blue:", error);
+    }
+    return json.venta;
+  } catch (err) {
+    console.error("[fx] no se pudo obtener el dólar blue:", err);
+    return null;
+  }
+}

@@ -17,8 +17,13 @@ describe("determineSyncPlan", () => {
     expect(plan).toEqual({ action: "update", productId: 42 });
   });
 
-  it("crea un producto nuevo si no hay vínculo ni match por SKU", () => {
-    const plan = determineSyncPlan({ woocommerce_product_id: null, wcMatchId: null });
+  it("crea un producto nuevo solo si se pidió explícitamente", () => {
+    const plan = determineSyncPlan({ woocommerce_product_id: null, wcMatchId: null, allowCreate: true });
     expect(plan).toEqual({ action: "create" });
+  });
+
+  it("sin vínculo, sin match y sin permiso para crear: pide vincular (no duplica)", () => {
+    const plan = determineSyncPlan({ woocommerce_product_id: null, wcMatchId: null, allowCreate: false });
+    expect(plan).toEqual({ action: "needs_link" });
   });
 });

@@ -6,10 +6,12 @@ import {
   adjustStock,
   createArticle,
   deactivateArticle,
+  getArticle,
   registerPurchase,
   updateArticle,
 } from "@/lib/services/stock";
-import { updateOnlineSaleSettings, uploadArticleImage } from "@/lib/services/online-sale";
+import { linkWcProduct, updateOnlineSaleSettings, uploadArticleImage } from "@/lib/services/online-sale";
+import { searchWcProducts } from "@/lib/woocommerce/search";
 import { publishArticle } from "@/lib/woocommerce/sync";
 import { recalculateAutoPrices } from "@/lib/services/pricing";
 
@@ -106,7 +108,7 @@ export async function saveOnlineSaleAction(articleId: string, formData: FormData
     await recalculateAutoPrices();
   }
   if (sell_online) {
-    await publishArticle(articleId);
+    await publishArticle(articleId, { allowCreate: formData.get("create_new") === "on" });
   }
 
   revalidatePath(`/stock/${articleId}`);
@@ -114,5 +116,19 @@ export async function saveOnlineSaleAction(articleId: string, formData: FormData
 
 export async function retrySyncAction(articleId: string) {
   await publishArticle(articleId);
+  revalidatePath(`/stock/${articleId}`);
+}
+
+export async function searchWcProductsAction(query: string) {
+  return searchWcProducts(query);
+}
+
+/** Vincula con un producto existente de la web y, si se vende online con precio, le sube el precio. */
+export async function linkWcProductAction(articleId: string, productId: number) {
+  await linkWcProduct(articleId, productId);
+  const article = await getArticle(articleId);
+  if (article?.sell_online && article.sale_price) {
+    await publishArticle(articleId);
+  }
   revalidatePath(`/stock/${articleId}`);
 }

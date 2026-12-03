@@ -8,7 +8,7 @@ export type ArticleForSync = {
 };
 
 export type WcProductPayload = {
-  name: string;
+  name?: string;
   sku?: string;
   regular_price: string;
   description?: string;
@@ -16,11 +16,18 @@ export type WcProductPayload = {
   images?: { src: string }[];
 };
 
-export function buildProductPayload(article: ArticleForSync): WcProductPayload {
+/**
+ * En "update" no se manda el nombre: el producto de la web puede tener uno propio
+ * (vinculado a mano) y no hay que pisarlo. Lo vacío tampoco se manda, así no se borra.
+ */
+export function buildProductPayload(
+  article: ArticleForSync,
+  mode: "create" | "update" = "create",
+): WcProductPayload {
   const payload: WcProductPayload = {
-    name: article.name,
     regular_price: String(Math.round(article.sale_price)),
   };
+  if (mode === "create") payload.name = article.name;
 
   if (article.sku) payload.sku = article.sku;
   if (article.description) payload.description = article.description;

@@ -51,3 +51,20 @@ describe("buildProductPayload", () => {
     expect(payload.regular_price).toBe("10000");
   });
 });
+
+describe("buildProductPayload en modo update", () => {
+  it("no manda el nombre para no pisar el de la web", () => {
+    const payload = buildProductPayload(
+      {
+        name: "Cargador 20W Apple",
+        sku: null,
+        sale_price: 56000,
+        description: null,
+        wc_category_id: null,
+        image_url: null,
+      },
+      "update",
+    );
+    expect(payload).toEqual({ regular_price: "56000" });
+  });
+});

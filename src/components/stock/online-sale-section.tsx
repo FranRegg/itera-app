@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { saveOnlineSaleAction, retrySyncAction } from "@/app/(app)/stock/actions";
 import { useSyncStatus } from "@/components/layout/sync-status-context";
+import { WooProductLinker } from "@/components/stock/woo-product-linker";
 import type { Article, WcCategory } from "@/lib/supabase/types";
 
 const STATUS_LABEL: Record<Article["wc_sync_status"], string> = {
@@ -80,6 +81,13 @@ export function OnlineSaleSection({
         {article.wc_sync_status === "error" && article.wc_sync_error && (
           <p className="mb-4 text-sm text-destructive">{article.wc_sync_error}</p>
         )}
+        <div className="mb-4">
+          <WooProductLinker
+            articleId={article.id}
+            linkedId={article.woocommerce_product_id}
+            defaultQuery={article.name}
+          />
+        </div>
         <form
           action={async (formData) => {
             setPending(true);
@@ -93,6 +101,12 @@ export function OnlineSaleSection({
             <input type="checkbox" name="sell_online" defaultChecked={article.sell_online} />
             Vender en la web
           </label>
+          {!article.woocommerce_product_id && (
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input type="checkbox" name="create_new" />
+              Crear como producto nuevo en la web (si no existe todavía)
+            </label>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="margin_pct">Margen propio (%)</Label>

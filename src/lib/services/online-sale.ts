@@ -65,3 +65,13 @@ export async function setSyncResult(
   const { error } = await supabase.from("articles").update(update).eq("id", articleId);
   if (error) throw error;
 }
+
+/** Guarda el vínculo con un producto existente de la web (lo elige el usuario). */
+export async function linkWcProduct(articleId: string, productId: number) {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("articles")
+    .update({ woocommerce_product_id: productId, wc_sync_status: "pending", wc_sync_error: null })
+    .eq("id", articleId);
+  if (error) throw error;
+}

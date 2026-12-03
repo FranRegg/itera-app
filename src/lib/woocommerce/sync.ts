@@ -13,7 +13,10 @@ async function priceInStoreCurrency(amount: number, currency: "ARS" | "USD") {
   return amount * rate.usd_ars_sell;
 }
 
-export async function publishArticle(articleId: string): Promise<void> {
+export async function publishArticle(
+  articleId: string,
+  options: { allowCreate?: boolean } = {},
+): Promise<void> {
   const article = await getArticle(articleId);
   if (!article) throw new Error(`Artículo ${articleId} no encontrado`);
   if (!article.sale_price || !article.sale_price_currency) {
@@ -27,15 +30,6 @@ export async function publishArticle(articleId: string): Promise<void> {
       article.sale_price_currency
     );
 
-    const payload = buildProductPayload({
-      name: article.name,
-      sku: article.sku,
-      sale_price: salePriceArs,
-      description: article.description,
-      wc_category_id: article.wc_category_id,
-      image_url: article.image_path ? getPublicImageUrl(article.image_path) : null,
-    });
-
     let wcMatchId: number | null = null;
     if (!article.woocommerce_product_id && article.sku) {
       const { data } = await client.get("products", { sku: article.sku });
@@ -46,7 +40,29 @@ export async function publishArticle(articleId: string): Promise<void> {
     const plan = determineSyncPlan({
       woocommerce_product_id: article.woocommerce_product_id,
       wcMatchId,
+      allowCreate: options.allowCreate,
     });
+
+    if (plan.action === "needs_link") {
+      await setSyncResult(articleId, {
+        status: "error",
+        message:
+          "No está vinculado con un producto de la web: vinculalo o marcá \"Crear como producto nuevo\".",
+      });
+      return;
+    }
+
+    const payload = buildProductPayload(
+      {
+        name: article.name,
+        sku: article.sku,
+        sale_price: salePriceArs,
+        description: article.description,
+        wc_category_id: article.wc_category_id,
+        image_url: article.image_path ? getPublicImageUrl(article.image_path) : null,
+      },
+      plan.action === "update" ? "update" : "create",
+    );
 
     let productId: number;
     if (plan.action === "update") {

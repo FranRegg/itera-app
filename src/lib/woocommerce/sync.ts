@@ -4,7 +4,7 @@ import { getPublicImageUrl, setSyncResult } from "@/lib/services/online-sale";
 import { getTodayExchangeRate } from "@/lib/fx/get-rate";
 import { getWooCommerceClient } from "./client";
 import { buildProductPayload } from "./payload";
-import { determineSyncPlan } from "./sync-plan";
+import { determineSyncPlan, isPesosProduct, PESOS_TAG_SLUG } from "./sync-plan";
 
 /** Convierte a la moneda nativa de la tienda (ARS) si el precio se cargó en USD. */
 async function priceInStoreCurrency(amount: number, currency: "ARS" | "USD") {
@@ -66,10 +66,23 @@ export async function publishArticle(
 
     let productId: number;
     if (plan.action === "update") {
+      // La app maneja precios en pesos: solo se tocan productos que la web muestra en pesos.
+      const { data: current } = await client.get(`products/${plan.productId}`);
+      if (!isPesosProduct((current as { tags: { slug: string }[] }).tags)) {
+        await setSyncResult(articleId, {
+          status: "error",
+          message:
+            "En la web este producto se muestra en dólares (no tiene la etiqueta \"pesos\"): no se cambió el precio.",
+        });
+        return;
+      }
       await client.put(`products/${plan.productId}`, payload);
       productId = plan.productId;
     } else {
-      const { data } = await client.post("products", payload);
+      const { data: tags } = await client.get("products/tags", { slug: PESOS_TAG_SLUG });
+      const pesosTag = (tags as { id: number }[])[0];
+      if (!pesosTag) throw new Error('No existe la etiqueta "pesos" en la web');
+      const { data } = await client.post("products", { ...payload, tags: [{ id: pesosTag.id }] });
       productId = (data as { id: number }).id;
     }
 

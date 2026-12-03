@@ -17,3 +17,10 @@ export function determineSyncPlan(input: {
   }
   return input.allowCreate ? { action: "create" } : { action: "needs_link" };
 }
+
+/** Etiqueta con la que el tema de la web muestra el precio en pesos (sin ella lo toma como USD). */
+export const PESOS_TAG_SLUG = "pesos";
+
+export function isPesosProduct(tags: { slug: string }[]): boolean {
+  return tags.some((t) => t.slug === PESOS_TAG_SLUG);
+}

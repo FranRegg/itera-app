@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { determineSyncPlan } from "./sync-plan";
+import { determineSyncPlan, isPesosProduct } from "./sync-plan";
 
 describe("determineSyncPlan", () => {
   it("actualiza el producto ya vinculado si el artículo tiene woocommerce_product_id", () => {
@@ -25,5 +25,15 @@ describe("determineSyncPlan", () => {
   it("sin vínculo, sin match y sin permiso para crear: pide vincular (no duplica)", () => {
     const plan = determineSyncPlan({ woocommerce_product_id: null, wcMatchId: null, allowCreate: false });
     expect(plan).toEqual({ action: "needs_link" });
+  });
+});
+
+describe("isPesosProduct", () => {
+  it("es en pesos si tiene la etiqueta pesos", () => {
+    expect(isPesosProduct([{ slug: "pesos" }])).toBe(true);
+  });
+  it("sin la etiqueta, la web lo muestra en dólares", () => {
+    expect(isPesosProduct([])).toBe(false);
+    expect(isPesosProduct([{ slug: "oferta" }])).toBe(false);
   });
 });

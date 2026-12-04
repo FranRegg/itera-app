@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, deliveryUpdate, warrantyClauses, WARRANTY_DAYS } from "./warranty";
+import { addDays, deliveryUpdate, warrantyUntil, warrantyClauses, WARRANTY_DAYS } from "./warranty";
 
 describe("addDays", () => {
   it("suma días cruzando mes y año", () => {
@@ -42,5 +42,20 @@ describe("warrantyClauses", () => {
     expect(c.covers.length).toBeGreaterThan(0);
     expect(c.excludes.some((x) => /líquido/i.test(x))).toBe(true);
     expect(c.conditions.some((x) => /número de trabajo/i.test(x))).toBe(true);
+  });
+});
+
+describe("warrantyUntil", () => {
+  it("usa la garantía guardada si existe", () => {
+    expect(warrantyUntil({ warranty_until: "2027-03-01", delivered_at: "2026-12-04", job_date: "2026-12-01" })).toBe(
+      "2027-03-01"
+    );
+  });
+
+  it("trabajos viejos sin garantía: 60 días desde la entrega, o desde la fecha del trabajo", () => {
+    expect(warrantyUntil({ warranty_until: null, delivered_at: "2026-12-04", job_date: "2026-12-01" })).toBe(
+      "2027-02-02"
+    );
+    expect(warrantyUntil({ warranty_until: null, delivered_at: null, job_date: "2026-12-01" })).toBe("2027-01-30");
   });
 });

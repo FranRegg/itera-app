@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getJob } from "@/lib/services/jobs";
-import { PART_TYPE_LABELS, WARRANTY_DAYS, warrantyClauses } from "@/lib/jobs/warranty";
+import { PART_TYPE_LABELS, WARRANTY_DAYS, warrantyClauses, warrantyUntil } from "@/lib/jobs/warranty";
 import { SHOP } from "@/lib/shop-info";
 import { PrintButton } from "@/components/print/print-button";
 import { Field, formatDate, Section, Sheet, SheetHeader, Signature } from "@/components/print/sheet";
@@ -25,7 +25,7 @@ export default async function GarantiaPage({ params }: { params: Promise<{ id: s
   const job = await getJob(id);
   if (!job) notFound();
 
-  if (job.status !== "delivered" || !job.warranty_until) {
+  if (job.status !== "delivered") {
     return (
       <div className="mx-auto max-w-md rounded-lg bg-white p-6 text-center shadow">
         El trabajo N° {job.job_number} todavía no se entregó: la garantía se genera al marcarlo como entregado.
@@ -35,12 +35,14 @@ export default async function GarantiaPage({ params }: { params: Promise<{ id: s
 
   const device = [job.device_type, job.device_model].filter(Boolean).join(" ");
   const clauses = warrantyClauses(job.part_type);
+  const deliveredAt = job.delivered_at ?? job.job_date;
+  const until = warrantyUntil(job);
 
   return (
     <>
       <PrintButton />
       <Sheet>
-        <SheetHeader title="Garantía de reparación" number={job.job_number} date={formatDate(job.delivered_at)} />
+        <SheetHeader title="Garantía de reparación" number={job.job_number} date={formatDate(deliveredAt)} />
 
         <Section title="Cliente y equipo">
           <div className="grid grid-cols-2 gap-x-6 gap-y-1">
@@ -55,12 +57,12 @@ export default async function GarantiaPage({ params }: { params: Promise<{ id: s
           <p className="whitespace-pre-line">{job.description}</p>
           <div className="mt-1.5 grid grid-cols-2 gap-x-6">
             <Field label="Repuesto" value={job.part_type ? PART_TYPE_LABELS[job.part_type] : null} />
-            <Field label="Fecha de entrega" value={formatDate(job.delivered_at)} />
+            <Field label="Fecha de entrega" value={formatDate(deliveredAt)} />
           </div>
         </Section>
 
         <div className="mt-4 rounded-lg border-2 border-sky-600 bg-sky-50 p-3 text-center">
-          <div className="text-[15px] font-bold text-sky-800">Garantía válida hasta el {formatDate(job.warranty_until)}</div>
+          <div className="text-[15px] font-bold text-sky-800">Garantía válida hasta el {formatDate(until)}</div>
           <div className="text-slate-600">{WARRANTY_DAYS} días desde la entrega, sobre el trabajo realizado.</div>
         </div>
 

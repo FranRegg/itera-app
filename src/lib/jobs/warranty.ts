@@ -17,6 +17,18 @@ export function addDays(isoDate: string, days: number): string {
 }
 
 /**
+ * Hasta cuándo va la garantía. Los trabajos entregados antes de que existieran las hojas no la
+ * tienen guardada: se cuenta desde la entrega (o la fecha del trabajo si tampoco está).
+ */
+export function warrantyUntil(job: {
+  warranty_until: string | null;
+  delivered_at: string | null;
+  job_date: string;
+}): string {
+  return job.warranty_until ?? addDays(job.delivered_at ?? job.job_date, WARRANTY_DAYS);
+}
+
+/**
  * Qué se guarda al marcar un trabajo como entregado: la fecha de entrega (si no estaba),
  * la garantía (si no se cargó a mano) y se borra el código de desbloqueo.
  */

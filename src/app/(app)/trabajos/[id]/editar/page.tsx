@@ -69,6 +69,7 @@ export default async function EditarTrabajoPage({ params }: { params: Promise<{ 
           fixedTotal: Number(job.total_charged),
           status: job.status,
           agreedPrice: num(job.agreed_price),
+          agreedPriceCurrency: job.agreed_price_currency ?? "ARS",
           sheet: sheetFormFromJob(job),
           initial,
         }}

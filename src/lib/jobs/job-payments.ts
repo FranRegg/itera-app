@@ -1,7 +1,15 @@
 import type { Currency } from "@/lib/supabase/types";
 
-/** Un cobro del formulario. `rate` solo se usa si la cuenta es en dólares. */
-export type JobPaymentInput = { accountId: string; amount: number | null; rate: number | null };
+/**
+ * Un cobro del formulario. `rate` solo se usa si la cuenta es en dólares; `usdRate`
+ * (blue venta del día) solo si la cuenta es en pesos y el precio acordado es en USD.
+ */
+export type JobPaymentInput = {
+  accountId: string;
+  amount: number | null;
+  rate: number | null;
+  usdRate?: number | null;
+};
 
 export type PaymentAccount = { id: string; currency: Currency };
 
@@ -43,11 +51,20 @@ export function validatePayments(payments: JobPaymentInput[], accounts: PaymentA
 export type AddPaymentInput = JobPaymentInput & { date: string };
 
 /** Argumentos de fn_add_job_payment (sin el id del trabajo). */
-export type AddPaymentPayload = { account_id: string; amount: number; exchange_rate: number; tx_date: string };
+export type AddPaymentPayload = {
+  account_id: string;
+  amount: number;
+  exchange_rate: number;
+  usd_rate: number | null;
+  tx_date: string;
+};
+
+export const USD_RATE_ERROR = "Cargá el dólar blue venta para pasarlo a USD.";
 
 export function validateAddPayment(
   input: AddPaymentInput,
-  accounts: PaymentAccount[]
+  accounts: PaymentAccount[],
+  options?: { agreedInUsd?: boolean }
 ): { ok: true; payment: AddPaymentPayload } | { ok: false; errors: string[] } {
   const errors: string[] = [];
   const account = accounts.find((a) => a.id === input.accountId);
@@ -57,6 +74,8 @@ export function validateAddPayment(
   if (account?.currency === "USD" && !(input.rate !== null && input.rate > 0)) {
     errors.push("Cargá la cotización del dólar.");
   }
+  const needsUsdRate = Boolean(options?.agreedInUsd) && account?.currency === "ARS";
+  if (needsUsdRate && !(input.usdRate != null && input.usdRate > 0)) errors.push(USD_RATE_ERROR);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) errors.push("La fecha es obligatoria.");
   if (errors.length > 0) return { ok: false, errors };
 
@@ -66,6 +85,7 @@ export function validateAddPayment(
       account_id: input.accountId,
       amount: input.amount as number,
       exchange_rate: account?.currency === "USD" ? (input.rate as number) : 1,
+      usd_rate: needsUsdRate ? (input.usdRate as number) : null,
       tx_date: input.date,
     },
   };

@@ -1,5 +1,6 @@
 "use client";
 
+import type { Pending } from "@/lib/jobs/job-status";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { JOB_STATUSES, jobStatusLabel } from "@/lib/jobs/job-status";
@@ -15,7 +16,7 @@ export function JobStatusControl({
 }: {
   jobId: string;
   status: JobStatus;
-  pending: number | null;
+  pending: Pending | null;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +32,7 @@ export function JobStatusControl({
   }
 
   function request(next: JobStatus) {
-    if (next === "delivered" && pending !== null && pending > 0) setConfirming(true);
+    if (next === "delivered" && pending !== null && pending.amount > 0) setConfirming(true);
     else change(next);
   }
 
@@ -46,7 +47,7 @@ export function JobStatusControl({
       </div>
       {confirming && pending !== null && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-900">
-          <span>Falta cobrar {formatMoney(pending, "ARS")}. ¿Marcarlo como entregado igual?</span>
+          <span>Falta cobrar {formatMoney(pending.amount, pending.currency)}. ¿Marcarlo como entregado igual?</span>
           <Button size="sm" disabled={saving} onClick={() => change("delivered")}>
             Sí, entregar
           </Button>

@@ -78,7 +78,7 @@ describe("validateAddPayment", () => {
       validateAddPayment({ accountId: "ars", amount: 20000, rate: null, date: "2026-12-02" }, accts)
     ).toEqual({
       ok: true,
-      payment: { account_id: "ars", amount: 20000, exchange_rate: 1, tx_date: "2026-12-02" },
+      payment: { account_id: "ars", amount: 20000, exchange_rate: 1, usd_rate: null, tx_date: "2026-12-02" },
     });
   });
 
@@ -96,5 +96,36 @@ describe("validateAddPayment", () => {
       ok: false,
       errors: ["Cargá la cotización del dólar."],
     });
+  });
+
+  it("trabajo con precio en USD: un cobro en pesos guarda el blue venta", () => {
+    const result = validateAddPayment(
+      { accountId: "ars", amount: 164500, rate: null, usdRate: 1645, date: "2026-12-04" },
+      accts,
+      { agreedInUsd: true }
+    );
+    expect(result.ok && result.payment.usd_rate).toBe(1645);
+  });
+
+  it("trabajo con precio en USD: un cobro en pesos sin blue venta da error", () => {
+    expect(
+      validateAddPayment({ accountId: "ars", amount: 1000, rate: null, date: "2026-12-04" }, accts, {
+        agreedInUsd: true,
+      })
+    ).toEqual({ ok: false, errors: ["Cargá el dólar blue venta para pasarlo a USD."] });
+  });
+
+  it("trabajo en pesos o cobro en dólares: no guarda blue venta", () => {
+    const ars = validateAddPayment(
+      { accountId: "ars", amount: 1000, rate: null, usdRate: 1645, date: "2026-12-04" },
+      accts
+    );
+    expect(ars.ok && ars.payment.usd_rate).toBeNull();
+    const usd = validateAddPayment(
+      { accountId: "usd", amount: 10, rate: 1645, usdRate: 1665, date: "2026-12-04" },
+      accts,
+      { agreedInUsd: true }
+    );
+    expect(usd.ok && usd.payment.usd_rate).toBeNull();
   });
 });

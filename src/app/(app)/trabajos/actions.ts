@@ -16,9 +16,16 @@ import {
 import { validateJobSheet, type JobSheetInput } from "@/lib/jobs/job-sheet";
 import { validateAddPayment, type AddPaymentInput } from "@/lib/jobs/job-payments";
 import { isJobStatus } from "@/lib/jobs/job-status";
-import type { JobStatus } from "@/lib/supabase/types";
+import type { Currency, JobStatus } from "@/lib/supabase/types";
 import { listAccounts } from "@/lib/services/finance";
 import { validateJobInput, type JobFormInput } from "@/lib/jobs/job-input";
+import { getBlueRateForDate } from "@/lib/fx/get-blue-rate";
+import type { BlueRate } from "@/lib/fx/blue-rate";
+
+/** Dólar blue para la fecha elegida en el formulario de trabajo. */
+export async function getBlueRateAction(date: string): Promise<BlueRate | null> {
+  return getBlueRateForDate(date);
+}
 
 /**
  * Valida de nuevo (por si el cliente se salteó la validación) y guarda.
@@ -63,8 +70,11 @@ function revalidateJob(id: string) {
 }
 
 export async function addJobPaymentAction(jobId: string, input: AddPaymentInput): Promise<{ errors: string[] }> {
-  const accounts = await listAccounts();
-  const result = validateAddPayment(input, accounts);
+  const [accounts, job] = await Promise.all([listAccounts(), getJob(jobId)]);
+  if (!job) return { errors: ["Trabajo no encontrado."] };
+  const result = validateAddPayment(input, accounts, {
+    agreedInUsd: job.agreed_price !== null && job.agreed_price_currency === "USD",
+  });
   if (!result.ok) return { errors: result.errors };
   try {
     await addJobPayment(jobId, result.payment);
@@ -89,12 +99,17 @@ export async function setJobStatusAction(jobId: string, status: JobStatus): Prom
   return { errors: [] };
 }
 
-export async function setAgreedPriceAction(jobId: string, agreedPrice: number | null): Promise<{ errors: string[] }> {
+export async function setAgreedPriceAction(
+  jobId: string,
+  agreedPrice: number | null,
+  currency: Currency
+): Promise<{ errors: string[] }> {
   if (agreedPrice !== null && !(Number.isFinite(agreedPrice) && agreedPrice >= 0)) {
     return { errors: ["El precio acordado no puede ser negativo."] };
   }
+  if (currency !== "ARS" && currency !== "USD") return { errors: ["Moneda inválida."] };
   try {
-    await updateAgreedPrice(jobId, agreedPrice);
+    await updateAgreedPrice(jobId, agreedPrice, currency);
   } catch (err) {
     console.error("[trabajos] no se pudo guardar el precio acordado:", err);
     return { errors: ["No se pudo guardar el precio. Probá de nuevo."] };

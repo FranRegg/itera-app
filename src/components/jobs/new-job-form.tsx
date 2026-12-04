@@ -15,11 +15,11 @@ import {
 } from "@/lib/jobs/job-input";
 import { paymentsTotalArs, type JobPaymentInput } from "@/lib/jobs/job-payments";
 import { blurOnWheel } from "@/lib/blur-on-wheel";
-import { createJobAction, updateJobAction } from "@/app/(app)/trabajos/actions";
+import { createJobAction, getBlueRateAction, updateJobAction } from "@/app/(app)/trabajos/actions";
 import { JobSheetFields } from "@/components/jobs/job-sheet-fields";
 import { sheetFormFromJob, validateJobSheet, type JobSheetForm } from "@/lib/jobs/job-sheet";
 import type { JobFormInitial } from "@/lib/jobs/job-edit";
-import { JOB_STATUSES, jobStatusLabel } from "@/lib/jobs/job-status";
+import { JOB_STATUSES, jobPending, jobStatusLabel } from "@/lib/jobs/job-status";
 import type { Currency, JobStatus } from "@/lib/supabase/types";
 
 export type PickerArticle = {
@@ -70,6 +70,7 @@ export function NewJobForm({
     fixedTotal: number;
     status: JobStatus;
     agreedPrice: number | null;
+    agreedPriceCurrency: Currency;
     initial: JobFormInitial;
     sheet: JobSheetForm;
   };
@@ -83,8 +84,15 @@ export function NewJobForm({
   const [status, setStatus] = useState<JobStatus>(edit?.status ?? "in_progress");
   const [sheet, setSheet] = useState<JobSheetForm>(edit?.sheet ?? sheetFormFromJob(null));
   const [agreedPrice, setAgreedPrice] = useState<number | null>(edit?.agreedPrice ?? null);
+  const [agreedPriceCurrency, setAgreedPriceCurrency] = useState<Currency>(
+    edit?.agreedPriceCurrency ?? "ARS"
+  );
   const [dolarCompra, setDolarCompra] = useState<number | null>(init ? init.dolarCompra : defaultDolarCompra);
   const [dolarVenta, setDolarVenta] = useState<number | null>(init ? init.dolarVenta : defaultDolarVenta);
+  const [rateNote, setRateNote] = useState<string | null>(
+    !init && defaultDolarCompra !== null ? "Dólar blue de hoy" : null
+  );
+  const rateRequest = useRef(0);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [manualLabor, setManualLabor] = useState<number | null>(init?.manualLabor ?? null);
   const [parts, setParts] = useState<PartRow[]>(() =>
@@ -108,11 +116,26 @@ export function NewJobForm({
 
   const currencyOf = (accountId: string) => accounts.find((a) => a.id === accountId)?.currency;
   // En un cobro en USD sin cotización propia se usa el dólar compra del trabajo.
+  // Con precio en USD, un cobro en pesos se pasa a USD con el blue venta (por defecto, el del trabajo).
+  const agreedInUsd = agreedPrice !== null && agreedPriceCurrency === "USD";
   const paymentInputs: JobPaymentInput[] = payments.map((p) => ({
     accountId: p.accountId,
     amount: p.amount,
     rate: currencyOf(p.accountId) === "USD" ? (p.rate ?? dolarCompra) : null,
+    usdRate: agreedInUsd && currencyOf(p.accountId) === "ARS" ? (p.usdRate ?? dolarVenta) : null,
   }));
+  const pendingUsd = agreedInUsd
+    ? jobPending(
+        { agreed_price: agreedPrice, agreed_price_currency: "USD", total_charged: 0, dolar_venta_rate: dolarVenta },
+        paymentInputs
+          .filter((p) => p.amount !== null && currencyOf(p.accountId))
+          .map((p) => ({
+            amount: p.amount as number,
+            currency: currencyOf(p.accountId) as Currency,
+            usd_rate: p.usdRate ?? null,
+          }))
+      )
+    : null;
   const total = edit ? edit.fixedTotal : paymentsTotalArs(paymentInputs, accounts);
   const totals = computeJobTotals({ parts, costs, dolarVenta, total, manualLabor });
 
@@ -120,6 +143,29 @@ export function NewJobForm({
   const usedByArticle = new Map<string, number>();
   for (const p of parts) {
     usedByArticle.set(p.articleId, (usedByArticle.get(p.articleId) ?? 0) + (p.quantity || 0));
+  }
+
+  /** Al cambiar la fecha se trae el dólar blue de ese día (la última respuesta gana). */
+  function changeDate(date: string) {
+    setJobDate(date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    const request = ++rateRequest.current;
+    setRateNote("Buscando dólar blue…");
+    getBlueRateAction(date)
+      .then((rate) => {
+        if (request !== rateRequest.current) return;
+        if (!rate) {
+          setRateNote("No se encontró el blue de esa fecha: cargalo a mano.");
+          return;
+        }
+        setDolarCompra(rate.compra);
+        setDolarVenta(rate.venta);
+        const [y, m, d] = rate.date.split("-");
+        setRateNote(rate.date === date ? "Dólar blue de esa fecha" : `Dólar blue del ${d}/${m}/${y} (último disponible)`);
+      })
+      .catch(() => {
+        if (request === rateRequest.current) setRateNote("No se pudo traer el blue: cargalo a mano.");
+      });
   }
 
   function nextKey() {
@@ -173,6 +219,7 @@ export function NewJobForm({
       payments: paymentInputs,
       status,
       agreedPrice,
+      agreedPriceCurrency,
     };
   }
 
@@ -207,7 +254,7 @@ export function NewJobForm({
               id="job_date"
               type="date"
               value={jobDate}
-              onChange={(e) => setJobDate(e.target.value)}
+              onChange={(e) => changeDate(e.target.value)}
             />
           </div>
           <div className="space-y-2">
@@ -264,6 +311,7 @@ export function NewJobForm({
                 onChange={(e) => setDolarVenta(toNumber(e.target.value))}
               />
             </div>
+            {rateNote && <p className="col-span-2 -mt-2 text-xs text-muted-foreground">{rateNote}</p>}
           </div>
           {!edit && (
             <>
@@ -283,16 +331,34 @@ export function NewJobForm({
               </select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="agreed_price">Precio acordado ($, opcional)</Label>
-              <Input
-                id="agreed_price"
-                type="number"
-                min="0"
-                step="any"
-                onWheel={blurOnWheel}
-                value={agreedPrice ?? ""}
-                onChange={(e) => setAgreedPrice(toNumber(e.target.value))}
-              />
+              <Label htmlFor="agreed_price">Precio acordado (opcional)</Label>
+              <div className="flex gap-1">
+                <select
+                  aria-label="Moneda del precio acordado"
+                  className={selectClass}
+                  value={agreedPriceCurrency}
+                  onChange={(e) => setAgreedPriceCurrency(e.target.value as Currency)}
+                >
+                  <option value="ARS">ARS</option>
+                  <option value="USD">USD</option>
+                </select>
+                <Input
+                  id="agreed_price"
+                  type="number"
+                  min="0"
+                  step="any"
+                  onWheel={blurOnWheel}
+                  value={agreedPrice ?? ""}
+                  onChange={(e) => setAgreedPrice(toNumber(e.target.value))}
+                />
+              </div>
+              {agreedPriceCurrency === "USD" && agreedPrice !== null && (
+                <p className="text-xs text-muted-foreground">
+                  {dolarVenta && dolarVenta > 0
+                    ? `≈ ${ars.format(agreedPrice * dolarVenta)} al dólar venta`
+                    : "Cargá el dólar venta para pasarlo a pesos."}
+                </p>
+              )}
             </div>
             </>
           )}
@@ -509,6 +575,25 @@ export function NewJobForm({
                       onChange={(e) => updatePayment(payment.key, { amount: toNumber(e.target.value) })}
                     />
                   </div>
+                  {currency === "ARS" && agreedInUsd && (
+                    <div className="space-y-1">
+                      <Label className="text-xs">Blue venta</Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="any"
+                        className="w-28"
+                        onWheel={blurOnWheel}
+                        value={payment.usdRate ?? dolarVenta ?? ""}
+                        onChange={(e) => updatePayment(payment.key, { usdRate: toNumber(e.target.value) })}
+                      />
+                    </div>
+                  )}
+                  {currency === "ARS" && agreedInUsd && payment.amount && (payment.usdRate ?? dolarVenta) ? (
+                    <div className="pb-2 text-xs text-muted-foreground">
+                      = USD {(payment.amount / ((payment.usdRate ?? dolarVenta) as number)).toFixed(2)}
+                    </div>
+                  ) : null}
                   {currency === "USD" && (
                     <div className="space-y-1">
                       <Label className="text-xs">Cotización</Label>
@@ -547,6 +632,15 @@ export function NewJobForm({
             >
               + Agregar cobro
             </Button>
+            {agreedInUsd && (
+              <p className="text-sm text-muted-foreground">
+                {pendingUsd === null
+                  ? "Cargá el blue venta de los cobros en pesos para saber cuánto falta."
+                  : pendingUsd.amount > 0
+                    ? `Falta cobrar USD ${pendingUsd.amount.toFixed(2)} de USD ${agreedPrice}.`
+                    : `Cubre los USD ${agreedPrice} acordados.`}
+              </p>
+            )}
           </CardContent>
         </Card>
       )}

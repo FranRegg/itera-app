@@ -2,8 +2,9 @@ import { SearchField } from "@/components/layout/search-field";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/layout/stat-card";
 import Link from "next/link";
-import { listJobCities, listJobs, openJobsSummary } from "@/lib/services/jobs";
-import { parseJobFilter, pendingBalance } from "@/lib/jobs/job-status";
+import { jobPendingOf, listJobCities, listJobs, openJobsSummary } from "@/lib/services/jobs";
+import { parseJobFilter } from "@/lib/jobs/job-status";
+import { formatMoney } from "@/lib/finance/format";
 import { JobStatusBadge } from "@/components/jobs/job-status-badge";
 import { AutoSubmitSelect } from "@/components/jobs/auto-submit-select";
 import { Button } from "@/components/ui/button";
@@ -170,12 +171,11 @@ export default async function TrabajosPage({
                   <TableCell className="text-right font-medium whitespace-nowrap">
                     {money(job.total_charged)}
                     {(() => {
-                      const pending = pendingBalance(
-                        job.agreed_price === null ? null : Number(job.agreed_price),
-                        Number(job.total_charged)
-                      );
-                      return pending ? (
-                        <div className="text-xs font-normal text-amber-700">Falta {money(pending)}</div>
+                      const pending = jobPendingOf(job);
+                      return pending && pending.amount > 0 ? (
+                        <div className="text-xs font-normal text-amber-700">
+                          Falta {formatMoney(pending.amount, pending.currency)}
+                        </div>
                       ) : null;
                     })()}
                   </TableCell>

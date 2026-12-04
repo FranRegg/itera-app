@@ -32,6 +32,7 @@ export type JobFormInput = {
   payments: JobPaymentInput[];
   status: JobStatus;
   agreedPrice: number | null;
+  agreedPriceCurrency: Currency;
 };
 
 /** Argumentos de fn_create_job (claves = columnas de la base). */
@@ -49,6 +50,7 @@ export type JobPayload = {
     historical_materials_cost: number;
     status: JobStatus;
     agreed_price: number | null;
+    agreed_price_currency: Currency;
     labor_is_manual: boolean;
   };
   parts: {
@@ -59,7 +61,7 @@ export type JobPayload = {
     unit_cost_usd: number | null;
   }[];
   costs: { description: string; amount: number }[];
-  payments: { account_id: string; amount: number; exchange_rate: number }[];
+  payments: { account_id: string; amount: number; exchange_rate: number; usd_rate: number | null }[];
 };
 
 export type JobValidation = { ok: true; payload: JobPayload } | { ok: false; errors: string[] };
@@ -71,6 +73,11 @@ function textOrNull(value: string): string | null {
 
 function isNonNegative(n: number | null): n is number {
   return n !== null && Number.isFinite(n) && n >= 0;
+}
+
+/** Una cotización en 0 (o vacía) es "sin cotización". */
+function rateOrNull(rate: number | null): number | null {
+  return rate === 0 ? null : rate;
 }
 
 function unitCostUsd(part: JobPartInput, dolarVenta: number | null): number | null {
@@ -90,6 +97,7 @@ export function validateJobInput(
   accounts: PaymentAccount[],
   options?: { fixedTotal?: number }
 ): JobValidation {
+  input = { ...input, dolarCompra: rateOrNull(input.dolarCompra), dolarVenta: rateOrNull(input.dolarVenta) };
   const fixedTotal = options?.fixedTotal;
   const errors: string[] = [];
 
@@ -99,6 +107,10 @@ export function validateJobInput(
   if (!isJobStatus(input.status)) errors.push("Elegí el estado del trabajo.");
   if (input.agreedPrice !== null && !isNonNegative(input.agreedPrice)) {
     errors.push("El precio acordado no puede ser negativo.");
+  }
+  const agreedPriceCurrency: Currency = input.agreedPriceCurrency === "USD" ? "USD" : "ARS";
+  if (input.agreedPrice !== null && agreedPriceCurrency === "USD" && input.dolarVenta === null) {
+    errors.push("Cargá el dólar venta para el precio en USD.");
   }
 
   for (const rate of [input.dolarCompra, input.dolarVenta]) {
@@ -128,7 +140,21 @@ export function validateJobInput(
     if (!isNonNegative(cost.amount)) errors.push(`Costo externo ${n}: cargá el monto.`);
   });
 
-  if (fixedTotal === undefined) errors.push(...validatePayments(input.payments, accounts));
+  const agreedInUsd = input.agreedPrice !== null && agreedPriceCurrency === "USD";
+  const currencyOf = (id: string) => accounts.find((a) => a.id === id)?.currency;
+  /** Blue venta de un cobro en pesos de un trabajo en USD (por defecto, el dólar venta del trabajo). */
+  const usdRateOf = (payment: JobPaymentInput): number | null =>
+    agreedInUsd && currencyOf(payment.accountId) === "ARS"
+      ? rateOrNull(payment.usdRate ?? null) ?? input.dolarVenta
+      : null;
+  if (fixedTotal === undefined) {
+    errors.push(...validatePayments(input.payments, accounts));
+    input.payments.forEach((payment, i) => {
+      const needs = agreedInUsd && currencyOf(payment.accountId) === "ARS";
+      const rate = usdRateOf(payment);
+      if (needs && !(rate !== null && rate > 0)) errors.push(`Cobro ${i + 1}: cargá el dólar blue venta para pasarlo a USD.`);
+    });
+  }
 
   const total = fixedTotal ?? paymentsTotalArs(input.payments, accounts);
   const totals = computeJobTotals({
@@ -158,6 +184,7 @@ export function validateJobInput(
         historical_materials_cost: totals.insumos,
         status: input.status,
         agreed_price: input.agreedPrice,
+        agreed_price_currency: agreedPriceCurrency,
         labor_is_manual: input.manualLabor !== null,
       },
       parts: input.parts.map((part) => ({
@@ -175,11 +202,12 @@ export function validateJobInput(
         fixedTotal !== undefined
           ? []
           : input.payments.map((payment) => {
-              const isUsd = accounts.find((a) => a.id === payment.accountId)?.currency === "USD";
+              const isUsd = currencyOf(payment.accountId) === "USD";
               return {
                 account_id: payment.accountId,
                 amount: payment.amount as number,
                 exchange_rate: isUsd ? (payment.rate as number) : 1,
+                usd_rate: usdRateOf(payment),
               };
             }),
     },

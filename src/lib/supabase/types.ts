@@ -185,6 +185,7 @@ export type Job = {
   dolar_venta_rate: number | null;
   historical_materials_cost: number | null;
   agreed_price: number | null;
+  agreed_price_currency: Currency;
   labor_is_manual: boolean;
   created_by: string | null;
   created_at: string;
@@ -229,6 +230,8 @@ export type Transaction = {
   amount: number;
   currency: Currency;
   exchange_rate: number;
+  /** Blue venta del día de un cobro en pesos de un trabajo con precio en USD. */
+  usd_rate: number | null;
   category: string | null;
   description: string | null;
   job_id: string | null;

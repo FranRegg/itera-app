@@ -20,6 +20,7 @@ const base: JobFormInput = {
   payments: [{ accountId: "ars", amount: 50000, rate: null }],
   status: "in_progress",
   agreedPrice: null,
+  agreedPriceCurrency: "ARS",
 };
 
 describe("validateJobInput", () => {
@@ -40,11 +41,12 @@ describe("validateJobInput", () => {
       historical_materials_cost: 0,
       status: "in_progress",
       agreed_price: null,
+      agreed_price_currency: "ARS",
       labor_is_manual: false,
     });
     expect(result.payload.parts).toEqual([]);
     expect(result.payload.costs).toEqual([]);
-    expect(result.payload.payments).toEqual([{ account_id: "ars", amount: 50000, exchange_rate: 1 }]);
+    expect(result.payload.payments).toEqual([{ account_id: "ars", amount: 50000, exchange_rate: 1, usd_rate: null }]);
   });
 
   it("recorta los textos", () => {
@@ -86,8 +88,8 @@ describe("validateJobInput", () => {
     if (!result.ok) return;
     expect(result.payload.job.total_charged).toBe(56000);
     expect(result.payload.payments).toEqual([
-      { account_id: "ars", amount: 30000, exchange_rate: 1 },
-      { account_id: "usd", amount: 20, exchange_rate: 1300 },
+      { account_id: "ars", amount: 30000, exchange_rate: 1, usd_rate: null },
+      { account_id: "usd", amount: 20, exchange_rate: 1300, usd_rate: null },
     ]);
   });
 
@@ -201,5 +203,95 @@ describe("validateJobInput", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors).toEqual(["Elegí el estado del trabajo.", "El precio acordado no puede ser negativo."]);
+  });
+
+  it("un dólar en 0 cuenta como sin cotización", () => {
+    const result = validateJobInput({ ...base, dolarCompra: 0, dolarVenta: 0 }, accounts);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.payload.job.dolar_compra_rate).toBeNull();
+    expect(result.payload.job.dolar_venta_rate).toBeNull();
+  });
+
+  it("sigue rechazando un dólar negativo", () => {
+    const result = validateJobInput({ ...base, dolarCompra: -5 }, accounts);
+    expect(result.ok).toBe(false);
+  });
+
+  it("precio acordado en USD con cobro en dólares a la cotización del trabajo", () => {
+    const result = validateJobInput(
+      {
+        ...base,
+        dolarCompra: 1400,
+        dolarVenta: 1420,
+        agreedPrice: 250,
+        agreedPriceCurrency: "USD",
+        payments: [{ accountId: "usd", amount: 250, rate: 1400 }],
+        costs: [{ description: "Tercerizado: batería", amount: 43000 }],
+      },
+      accounts
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.payload.job).toMatchObject({
+      agreed_price: 250,
+      agreed_price_currency: "USD",
+      total_charged: 350000,
+      labor_price: 307000,
+    });
+  });
+
+  it("precio acordado en USD sin dólar venta pide la cotización", () => {
+    const result = validateJobInput(
+      { ...base, agreedPrice: 250, agreedPriceCurrency: "USD", payments: [] },
+      accounts
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual(["Cargá el dólar venta para el precio en USD."]);
+  });
+
+  it("precio en USD: un cobro en pesos guarda el blue venta (por defecto el del trabajo)", () => {
+    const result = validateJobInput(
+      {
+        ...base,
+        dolarCompra: 1645,
+        dolarVenta: 1665,
+        agreedPrice: 250,
+        agreedPriceCurrency: "USD",
+        payments: [
+          { accountId: "ars", amount: 166500, rate: null, usdRate: null },
+          { accountId: "ars", amount: 16000, rate: null, usdRate: 1600 },
+          { accountId: "usd", amount: 140, rate: 1645, usdRate: 999 },
+        ],
+      },
+      accounts
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.payload.payments).toEqual([
+      { account_id: "ars", amount: 166500, exchange_rate: 1, usd_rate: 1665 },
+      { account_id: "ars", amount: 16000, exchange_rate: 1, usd_rate: 1600 },
+      { account_id: "usd", amount: 140, exchange_rate: 1645, usd_rate: null },
+    ]);
+  });
+
+  it("precio en USD: un cobro en pesos sin blue venta pide la cotización", () => {
+    const result = validateJobInput(
+      {
+        ...base,
+        dolarCompra: 1645,
+        agreedPrice: 250,
+        agreedPriceCurrency: "USD",
+        payments: [{ accountId: "ars", amount: 1000, rate: null }],
+      },
+      accounts
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual([
+      "Cargá el dólar venta para el precio en USD.",
+      "Cobro 1: cargá el dólar blue venta para pasarlo a USD.",
+    ]);
   });
 });

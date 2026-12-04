@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getJob } from "@/lib/services/jobs";
+import { getJob, jobPendingOf } from "@/lib/services/jobs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/finance/format";
 import { listAccounts } from "@/lib/services/finance";
 import { todayInArgentina } from "@/lib/dates";
-import { pendingBalance } from "@/lib/jobs/job-status";
 import { JobStatusBadge } from "@/components/jobs/job-status-badge";
 import { JobStatusControl } from "@/components/jobs/job-status-control";
 import { AgreedPriceForm } from "@/components/jobs/agreed-price-form";
@@ -52,7 +51,9 @@ export default async function TrabajoDetallePage({
 
   const partsCount = job.parts.reduce((sum, p) => sum + Number(p.quantity), 0);
   const agreedPrice = job.agreed_price === null ? null : Number(job.agreed_price);
-  const pending = pendingBalance(agreedPrice, Number(job.total_charged));
+  const agreedCurrency = job.agreed_price_currency ?? "ARS";
+  const dolarCompra = job.dolar_compra_rate === null ? null : Number(job.dolar_compra_rate);
+  const pending = jobPendingOf(job);
 
   return (
     <div className="space-y-6">
@@ -136,7 +137,12 @@ export default async function TrabajoDetallePage({
         <Card>
           <CardContent className="pt-6">
             <div className="text-sm text-muted-foreground">Precio acordado</div>
-            <AgreedPriceForm jobId={job.id} agreedPrice={agreedPrice} />
+            <AgreedPriceForm
+              jobId={job.id}
+              agreedPrice={agreedPrice}
+              currency={agreedCurrency}
+              dolarVenta={job.dolar_venta_rate === null ? null : Number(job.dolar_venta_rate)}
+            />
           </CardContent>
         </Card>
         <Card>
@@ -148,9 +154,14 @@ export default async function TrabajoDetallePage({
         <Card>
           <CardContent className="pt-6">
             <div className="text-sm text-muted-foreground">Falta cobrar</div>
-            <div className={`text-2xl font-semibold ${pending ? "text-amber-700" : ""}`}>
-              {pending === null ? "—" : money(pending)}
+            <div className={`text-2xl font-semibold ${pending?.amount ? "text-amber-700" : ""}`}>
+              {pending === null ? "—" : formatMoney(pending.amount, pending.currency)}
             </div>
+            {pending?.currency === "USD" && (
+              <p className="text-xs text-muted-foreground">
+                Los cobros en pesos se pasan a USD con el blue venta del día del pago.
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -181,8 +192,9 @@ export default async function TrabajoDetallePage({
             jobId={job.id}
             accounts={accounts.map((a) => ({ id: a.id, name: a.name, currency: a.currency }))}
             defaultDate={todayInArgentina()}
-            defaultRate={job.dolar_compra_rate === null ? null : Number(job.dolar_compra_rate)}
-            suggestedAmount={pending && pending > 0 ? pending : null}
+            defaultRate={dolarCompra}
+            pending={pending && pending.amount > 0 ? pending : null}
+            agreedInUsd={agreedPrice !== null && agreedCurrency === "USD"}
           />
         </CardHeader>
         <CardContent className="p-0">
@@ -212,7 +224,11 @@ export default async function TrabajoDetallePage({
                     {formatMoney(Number(payment.amount), payment.currency)}
                   </TableCell>
                   <TableCell className="text-right">
-                    {payment.currency === "USD" ? payment.exchange_rate : "—"}
+                    {payment.currency === "USD"
+                      ? payment.exchange_rate
+                      : payment.usd_rate
+                        ? `Blue ${payment.usd_rate} · ${formatMoney(Number(payment.amount) / Number(payment.usd_rate), "USD")}`
+                        : "—"}
                   </TableCell>
                   <TableCell className="text-right">
                     <DeleteJobPaymentButton

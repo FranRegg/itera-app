@@ -19,7 +19,7 @@ export default async function RecepcionPage({ params }: { params: Promise<{ id: 
     Number(job.deposit_amount) > 0 && job.deposit_currency
       ? formatMoney(Number(job.deposit_amount), job.deposit_currency)
       : null;
-  const budget = job.agreed_price !== null ? formatMoney(Number(job.agreed_price), "ARS") : null;
+  const budget = job.agreed_price !== null ? formatMoney(Number(job.agreed_price), job.agreed_price_currency ?? "ARS") : null;
 
   return (
     <>

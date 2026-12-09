@@ -1,4 +1,4 @@
-import { categoryIdFor, configId, draftConfigs, type ProductDraft } from "./draft";
+import { categoryIdFor, configId, draftConfigs, isSimpleDraft, type ProductDraft } from "./draft";
 
 /** Foto ya subida (URL pública) y el color al que corresponde, en el orden elegido. */
 export type PhotoRef = { url: string; color: string };
@@ -16,9 +16,11 @@ type WcAttribute =
   | { name: string; variation: boolean; visible: boolean; options: string[] };
 
 export type WcNewProduct = {
-  type: "variable";
+  type: "variable" | "simple";
   name: string;
   status: "draft" | "publish";
+  /** Solo en productos simples: el precio va en el producto. */
+  regular_price?: string;
   description: string;
   categories: { id: number }[];
   images: { src: string }[];
@@ -51,8 +53,26 @@ export function descriptionHtml(text: string): string {
     .join("\n");
 }
 
-/** POST products: el producto variable con sus atributos y todas las fotos. */
+/** Producto simple (ej. AirPods): un solo precio, sin variantes; solo el atributo Condición. */
+function buildSimpleProduct(input: NewProductInput): WcNewProduct {
+  const d = input.draft;
+  const price = input.prices[configId(draftConfigs(d)[0])] ?? null;
+  return {
+    type: "simple",
+    name: d.name,
+    status: input.status,
+    ...(price !== null && price > 0 ? { regular_price: String(price) } : {}),
+    description: descriptionHtml(d.description),
+    categories: [{ id: categoryIdFor(d.family) }],
+    images: input.photos.map((p) => ({ src: p.url })),
+    // Igual que los AirPods que ya estaban en la web: "Nuevo, Original".
+    attributes: [{ id: ATTR_CONDITION, variation: false, visible: true, options: ["Nuevo", "Original"] }],
+  };
+}
+
+/** POST products: el producto variable con sus atributos y todas las fotos (o simple, si la familia no tiene variantes). */
 export function buildNewProduct(input: NewProductInput): WcNewProduct {
+  if (isSimpleDraft(input.draft)) return buildSimpleProduct(input);
   const d = input.draft;
   const attributes: WcAttribute[] = [
     { id: ATTR_STORAGE, variation: true, visible: true, options: d.storages },
@@ -77,6 +97,7 @@ export function buildNewProduct(input: NewProductInput): WcNewProduct {
 /** Variantes: configuración × color. imageIds = id de WooCommerce de cada foto, por URL. */
 export function buildVariations(input: NewProductInput, imageIds: Map<string, number>): WcVariationCreate[] {
   const d = input.draft;
+  if (isSimpleDraft(d)) return [];
   const result: WcVariationCreate[] = [];
   for (const c of draftConfigs(d)) {
     const price = input.prices[configId(c)] ?? null;

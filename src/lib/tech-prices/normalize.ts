@@ -1,4 +1,7 @@
-export type TechFamily = "iphone" | "ipad" | "macbook";
+export type TechFamily = "iphone" | "ipad" | "macbook" | "samsung" | "airpods";
+
+/** Familias que no tienen almacenamiento: van con storageGb 0. */
+export const NO_STORAGE_FAMILIES: readonly TechFamily[] = ["airpods"];
 
 /** Configuración comparable entre tiendas (sin color). Pantalla y RAM solo si se conocen. */
 export type TechConfig = {
@@ -46,6 +49,22 @@ const FAMILY_WORDS: Record<TechFamily, RegExp> = {
   iphone: /\biphone\b/g,
   ipad: /\bipad\b/g,
   macbook: /\bmac\s*book\b/g,
+  samsung: /\b(?:samsung|galaxy)\b/g,
+  airpods: /\bairpods\b/g,
+};
+
+/** Ajustes propios de cada familia sobre el nombre ya en minúsculas y sin la palabra de la familia. */
+const FAMILY_TWEAKS: Partial<Record<TechFamily, (s: string) => string>> = {
+  // "S26 +" / "S26+" / "S26 Plus" son el mismo; el "5G" no distingue modelos.
+  samsung: (s) => s.replace(/\s*\+/g, " plus").replace(/\b5g\b/g, " "),
+  airpods: (s) => {
+    s = s.normalize("NFD").replace(/[̀-ͯ]/g, "");
+    s = s.replace(/\bsin cancelacion(?: de (?:ruido|sonido))?/g, " ");
+    s = s.replace(/\b(?:con )?(?:cancelacion(?: de)? (?:ruido|sonido)|anc)\b/g, " anc ");
+    // Los Pro y los Max siempre tienen cancelación: no es lo que los distingue.
+    if (/\b(?:pro|max)\b/.test(s)) s = s.replace(/\banc\b/g, " ");
+    return s;
+  },
 };
 
 // Mismo producto con nombres distintos según la tienda (clave: "familia|modelo").
@@ -69,6 +88,7 @@ export function normalizeModel(
   s = s.replace(/\d+(?:\.\d+)?\s*(?:gb|tb)\b/g, " ");
   s = s.replace(FAMILY_WORDS[family], " ");
   s = s.replace(/\bapple\b/g, " ");
+  s = FAMILY_TWEAKS[family]?.(s) ?? s;
   s = s.replace(/\s+/g, " ").trim();
   return { model: ALIASES[`${family}|${s}`] ?? s, screen };
 }

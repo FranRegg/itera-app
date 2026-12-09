@@ -13,7 +13,7 @@ import {
   uploadPhotoAction,
   type CreateResult,
 } from "@/app/(app)/precios/nuevo-producto/actions";
-import { configId, configLabel, draftConfigs, type ProductDraft } from "@/lib/web-products/draft";
+import { configId, configLabel, draftConfigs, isPhoneDraft, isSimpleDraft, type ProductDraft } from "@/lib/web-products/draft";
 import { suggestPrices } from "@/lib/web-products/suggest";
 import type { ResearchSource } from "@/lib/ai/gemini/product-research";
 import type { StoredOffer } from "@/lib/tech-prices/match";
@@ -109,6 +109,7 @@ export function NewProductForm() {
   const [created, setCreated] = useState<Extract<CreateResult, { ok: true }> | null>(null);
 
   const configs = useMemo(() => (draft ? draftConfigs(draft) : []), [draft]);
+  const simple = draft !== null && isSimpleDraft(draft);
   const suggestions = useMemo(() => (draft ? suggestPrices(draft, offers) : {}), [draft, offers]);
 
   function research() {
@@ -237,7 +238,7 @@ export function NewProductForm() {
 
           <div className="space-y-4 rounded-xl border bg-card p-4">
             <h2 className="font-semibold">Datos</h2>
-            {(draft.storages.length === 0 || draft.colors.length === 0) && (
+            {!simple && (draft.storages.length === 0 || draft.colors.length === 0) && (
               <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-800">
                 La página no tenía {draft.storages.length === 0 ? "los almacenamientos" : ""}
                 {draft.storages.length === 0 && draft.colors.length === 0 ? " ni " : ""}
@@ -248,16 +249,23 @@ export function NewProductForm() {
               <Label htmlFor="name">Nombre</Label>
               <Input id="name" value={draft.name} onChange={(e) => update({ name: e.target.value })} />
             </div>
+            {simple && (
+              <p className="text-sm text-muted-foreground">
+                Los AirPods se publican como producto simple en Auriculares: un solo precio, sin almacenamiento ni colores.
+              </p>
+            )}
+            {!simple && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Chips label="Almacenamientos" values={draft.storages} onChange={(storages) => update({ storages })} placeholder="ej. 2TB" />
               <Chips label="Colores" values={draft.colors} onChange={(colors) => update({ colors })} placeholder="agregar color" />
-              {(draft.family !== "iphone" || draft.screens.length > 0) && (
+              {(!isPhoneDraft(draft) || draft.screens.length > 0) && (
                 <Chips label="Pantallas (pulgadas)" values={draft.screens} onChange={(screens) => update({ screens })} placeholder="ej. 13" />
               )}
               {draft.family === "macbook" && (
                 <Chips label="RAM (GB)" values={draft.rams} onChange={(rams) => update({ rams })} placeholder="ej. 24" />
               )}
             </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="description">Descripción</Label>
               <textarea
@@ -449,7 +457,7 @@ export function NewProductForm() {
                 created.errors.length ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"
               }`}
             >
-              Producto #{created.productId} creado con {created.variations} variante(s).{" "}
+              Producto #{created.productId} creado{simple ? "" : ` con ${created.variations} variante(s)`}.{" "}
               <a href={created.permalink} target="_blank" rel="noreferrer" className="font-medium underline">
                 Ver en la web
               </a>{" "}

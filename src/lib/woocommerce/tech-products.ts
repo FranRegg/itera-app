@@ -1,10 +1,17 @@
 import "server-only";
 import { getWooCommerceClient } from "./client";
-import { groupVariations, type TechRow, type WebVariation } from "@/lib/tech-prices/group";
+import { groupVariations, simpleProductRow, type TechRow, type WebVariation } from "@/lib/tech-prices/group";
 import type { TechFamily } from "@/lib/tech-prices/normalize";
 
 type WcCategoryRaw = { id: number; name: string };
-type WcProductRaw = { id: number; name: string; categories: { id: number }[] };
+type WcProductRaw = {
+  id: number;
+  name: string;
+  type: string;
+  regular_price: string;
+  date_modified: string;
+  categories: { id: number }[];
+};
 type WcVariationRaw = {
   id: number;
   regular_price: string;
@@ -16,7 +23,17 @@ function familyOfCategory(name: string): TechFamily | null {
   if (/iphone/i.test(name)) return "iphone";
   if (/ipad/i.test(name)) return "ipad";
   if (/mac\s*book/i.test(name)) return "macbook";
+  if (/samsung/i.test(name)) return "samsung";
+  // En auriculares solo cuentan los AirPods (ver familyOfProduct).
+  if (/auricular|audio/i.test(name)) return "airpods";
   return null;
+}
+
+/** Familia del producto según sus categorías; en auriculares, solo si es un AirPods. */
+function familyOfProduct(p: WcProductRaw, families: Map<number, TechFamily>): TechFamily | null {
+  const family = p.categories.map((c) => families.get(c.id)).find(Boolean) ?? null;
+  if (family === "airpods" && !/airpods/i.test(p.name)) return null;
+  return family;
 }
 
 async function techFamiliesByCategory(client: ReturnType<typeof getWooCommerceClient>) {
@@ -40,12 +57,15 @@ export async function listWebTechProducts(): Promise<{ id: number; name: string;
     per_page: 100,
   });
   return (data as WcProductRaw[]).flatMap((p) => {
-    const family = p.categories.map((c) => families.get(c.id)).find(Boolean);
+    const family = familyOfProduct(p, families);
     return family ? [{ id: p.id, name: p.name, family }] : [];
   });
 }
 
-/** Filas de precios (una por producto + configuración sin color) de los productos variables de iPhone, iPad y MacBook. */
+/**
+ * Filas de precios de iPhone, iPad, MacBook, Samsung y AirPods publicados: una por producto + configuración
+ * sin color en los productos con variantes, y una por producto en los simples (ej. AirPods).
+ */
 export async function listTechRows(): Promise<TechRow[]> {
   const client = getWooCommerceClient();
   const families = await techFamiliesByCategory(client);
@@ -53,15 +73,19 @@ export async function listTechRows(): Promise<TechRow[]> {
 
   const { data: products } = await client.get("products", {
     category: [...families.keys()].join(","),
-    type: "variable",
     status: "publish",
     per_page: 100,
   });
 
   const rows = await Promise.all(
     (products as WcProductRaw[]).map(async (p) => {
-      const family = p.categories.map((c) => families.get(c.id)).find(Boolean);
+      const family = familyOfProduct(p, families);
       if (!family) return [];
+      if (p.type === "simple") {
+        const price = p.regular_price ? Number(p.regular_price) : null;
+        return [simpleProductRow({ id: p.id, name: p.name, family }, price, p.date_modified)];
+      }
+      if (p.type !== "variable") return [];
       const { data } = await client.get(`products/${p.id}/variations`, { per_page: 100 });
       const variations: WebVariation[] = (data as WcVariationRaw[]).map((v) => ({
         id: v.id,
@@ -79,6 +103,12 @@ export async function listTechRows(): Promise<TechRow[]> {
         a.config.family.localeCompare(b.config.family) ||
         a.productName.localeCompare(b.productName, undefined, { numeric: true }),
     );
+}
+
+/** Actualiza el precio (USD) de un producto sin variantes. */
+export async function updateSimpleProductPrice(productId: number, price: number): Promise<void> {
+  const client = getWooCommerceClient();
+  await client.put(`products/${productId}`, { regular_price: String(price) });
 }
 
 /** Actualiza el precio (USD) de varias variantes de un producto en un solo request. */

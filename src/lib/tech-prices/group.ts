@@ -22,9 +22,32 @@ export type TechRow = {
   /** Precio único de la configuración; null si varía por color o no tiene. */
   price: number | null;
   varies: boolean;
+  /** Producto sin variantes (ej. AirPods): su precio se cambia en el producto, no en variantes. */
+  simple: boolean;
+  /** En un producto simple hay un solo "color", con el id del producto como variationId. */
   colors: { variationId: number; color: string; price: number | null }[];
   lastModified: string;
 };
+
+/** Fila de un producto sin variantes: sin almacenamiento ni colores. */
+export function simpleProductRow(
+  product: { id: number; name: string; family: TechFamily },
+  price: number | null,
+  dateModified: string,
+): TechRow {
+  const { model, screen } = normalizeModel(product.family, product.name);
+  return {
+    productId: product.id,
+    productName: product.name,
+    config: { family: product.family, model, storageGb: 0, screen, ramGb: null },
+    label: "",
+    price,
+    varies: false,
+    simple: true,
+    colors: [{ variationId: product.id, color: "—", price }],
+    lastModified: dateModified,
+  };
+}
 
 const attr = (attrs: Record<string, string>, ...names: string[]) => {
   for (const n of names) {
@@ -67,6 +90,7 @@ export function groupVariations(
         label: parts.join(" · "),
         price: null,
         varies: false,
+        simple: false,
         colors: [],
         lastModified: v.dateModified,
       };

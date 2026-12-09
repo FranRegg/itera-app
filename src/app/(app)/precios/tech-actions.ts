@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { readCompetitors } from "@/lib/services/competitors";
-import { updateVariationPrices } from "@/lib/woocommerce/tech-products";
+import { updateSimpleProductPrice, updateVariationPrices } from "@/lib/woocommerce/tech-products";
 
-export type TechPriceChange = { productId: number; variationIds: number[]; price: number };
+/** `simple`: producto sin variantes (ej. AirPods); el precio va al producto y variationIds queda vacío. */
+export type TechPriceChange = { productId: number; variationIds: number[]; price: number; simple?: boolean };
 
 export async function readCompetitorsAction() {
   const result = await readCompetitors();
@@ -12,14 +13,19 @@ export async function readCompetitorsAction() {
   return result;
 }
 
-/** Sube precios nuevos (USD) a las variantes de la web: un request por producto. */
+/** Sube precios nuevos (USD) a la web: un request por producto (variantes juntas, o el producto si es simple). */
 export async function saveTechPricesAction(
   changes: TechPriceChange[],
 ): Promise<{ updated: number; errors: string[] }> {
   const byProduct = new Map<number, { id: number; price: number }[]>();
+  const simples = new Map<number, number>();
   for (const c of changes) {
     if (!Number.isFinite(c.price) || c.price <= 0) {
       throw new Error("Los precios tienen que ser números mayores a 0");
+    }
+    if (c.simple) {
+      simples.set(c.productId, c.price);
+      continue;
     }
     const list = byProduct.get(c.productId) ?? [];
     for (const id of c.variationIds) list.push({ id, price: c.price });
@@ -28,17 +34,23 @@ export async function saveTechPricesAction(
 
   let updated = 0;
   const errors: string[] = [];
-  await Promise.all(
-    [...byProduct].map(async ([productId, updates]) => {
-      try {
-        await updateVariationPrices(productId, updates);
-        updated += updates.length;
-      } catch (err) {
-        console.error(`[precios] falló la subida del producto ${productId}:`, err);
-        errors.push(`Producto #${productId}: ${err instanceof Error ? err.message : "error al subir"}`);
-      }
-    }),
-  );
+  const upload = async (productId: number, send: () => Promise<void>, count: number) => {
+    try {
+      await send();
+      updated += count;
+    } catch (err) {
+      console.error(`[precios] falló la subida del producto ${productId}:`, err);
+      errors.push(`Producto #${productId}: ${err instanceof Error ? err.message : "error al subir"}`);
+    }
+  };
+  await Promise.all([
+    ...[...byProduct].map(([productId, updates]) =>
+      upload(productId, () => updateVariationPrices(productId, updates), updates.length),
+    ),
+    ...[...simples].map(([productId, price]) =>
+      upload(productId, () => updateSimpleProductPrice(productId, price), 1),
+    ),
+  ]);
   revalidatePath("/precios");
   return { updated, errors };
 }

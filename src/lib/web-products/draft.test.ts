@@ -31,7 +31,7 @@ describe("parseDraft", () => {
   it("errores claros si falta lo básico", () => {
     expect(() => parseDraft({ ...base, colors: [] })).toThrow(/color/i);
     expect(() => parseDraft({ ...base, storages: ["mucho"] })).toThrow(/almacenamiento/i);
-    expect(() => parseDraft({ ...base, family: "samsung" })).toThrow(/familia/i);
+    expect(() => parseDraft({ ...base, family: "motorola" })).toThrow(/familia/i);
     expect(() => parseDraft({ ...base, name: " " })).toThrow(/nombre/i);
   });
   it("partial: deja pasar sin almacenamientos ni colores (los completa el usuario)", () => {

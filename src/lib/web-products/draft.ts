@@ -17,9 +17,23 @@ export type ProductDraft = {
 
 export type DraftConfig = { storage: string; screen: string | null; ram: string | null };
 
-const FAMILIES: TechFamily[] = ["iphone", "ipad", "macbook"];
+const FAMILIES: TechFamily[] = ["iphone", "ipad", "macbook", "samsung", "airpods"];
 
-const CATEGORY_IDS: Record<TechFamily, number> = { iphone: 21, ipad: 38, macbook: 35 };
+/** Familias de celulares: cada tamaño de pantalla es otro modelo, así que no hay pantallas ni RAM como opción. */
+const PHONE_FAMILIES: TechFamily[] = ["iphone", "samsung"];
+
+export function isPhoneDraft(d: Pick<ProductDraft, "family">): boolean {
+  return PHONE_FAMILIES.includes(d.family);
+}
+
+/** Familias que se publican como producto simple (sin variantes): un solo precio. */
+const SIMPLE_FAMILIES: TechFamily[] = ["airpods"];
+
+export function isSimpleDraft(d: Pick<ProductDraft, "family">): boolean {
+  return SIMPLE_FAMILIES.includes(d.family);
+}
+
+const CATEGORY_IDS: Record<TechFamily, number> = { iphone: 21, ipad: 38, macbook: 35, samsung: 39, airpods: 28 };
 
 export function categoryIdFor(family: TechFamily): number {
   return CATEGORY_IDS[family];
@@ -42,7 +56,10 @@ export function parseDraft(json: unknown, opts: { partial?: boolean } = {}): Pro
   const name = String(raw.name ?? "").trim();
   if (!name) throw new Error("Falta el nombre del producto");
   const family = String(raw.family ?? "") as TechFamily;
-  if (!FAMILIES.includes(family)) throw new Error("La familia tiene que ser iPhone, iPad o MacBook");
+  if (!FAMILIES.includes(family)) throw new Error("La familia tiene que ser iPhone, iPad, MacBook, Samsung o AirPods");
+  const description = String(raw.description ?? "").trim();
+  // Producto simple: sin almacenamientos, colores, pantallas ni RAM.
+  if (isSimpleDraft({ family })) return { name, family, storages: [], colors: [], screens: [], rams: [], description };
 
   const storages = unique(
     strings(raw.storages).map((s) => {
@@ -61,14 +78,15 @@ export function parseDraft(json: unknown, opts: { partial?: boolean } = {}): Pro
   const rams = unique(strings(raw.rams).map((s) => s.match(/(\d+)/)?.[1] ?? ""));
 
   // Pantalla y RAM son opciones de variante solo si hay más de una (si no, van en el nombre o la
-  // descripción). En iPhone nunca: cada tamaño es otro modelo.
-  const options = (values: string[]) => (values.length > 1 && family !== "iphone" ? values : []);
+  // descripción). En celulares (iPhone, Samsung) nunca: cada tamaño es otro modelo.
+  const options = (values: string[]) => (values.length > 1 && !isPhoneDraft({ family }) ? values : []);
 
-  return { name, family, storages, colors, screens: options(screens), rams: options(rams), description: String(raw.description ?? "").trim() };
+  return { name, family, storages, colors, screens: options(screens), rams: options(rams), description };
 }
 
-/** Configuraciones sin color: almacenamiento × pantalla × RAM, ordenadas. */
+/** Configuraciones sin color: almacenamiento × pantalla × RAM, ordenadas. Un producto simple tiene una sola. */
 export function draftConfigs(d: ProductDraft): DraftConfig[] {
+  if (isSimpleDraft(d)) return [{ storage: "", screen: null, ram: null }];
   const screens = d.screens.length ? [...d.screens].sort((a, b) => Number(a) - Number(b)) : [null];
   const rams = d.rams.length ? [...d.rams].sort((a, b) => Number(a) - Number(b)) : [null];
   const storages = [...d.storages].sort((a, b) => (parseStorageGb(a) ?? 0) - (parseStorageGb(b) ?? 0));
@@ -79,6 +97,7 @@ export function draftConfigs(d: ProductDraft): DraftConfig[] {
 }
 
 export function configLabel(c: DraftConfig): string {
+  if (!c.storage) return "Precio único";
   const parts = [c.storage];
   if (c.screen) parts.push(`${c.screen}"`);
   if (c.ram) parts.push(`${c.ram}GB RAM`);

@@ -66,6 +66,7 @@ export async function getTechPricesData(): Promise<TechPricesData> {
         label: r.label,
         price: r.price,
         varies: r.varies,
+        simple: r.simple,
         colors: r.colors,
         days: daysSince(r.lastModified, now),
         matches,

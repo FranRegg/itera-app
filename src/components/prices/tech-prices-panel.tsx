@@ -31,6 +31,7 @@ export type TechPanelRow = {
   label: string;
   price: number | null;
   varies: boolean;
+  simple: boolean;
   colors: { variationId: number; color: string; price: number | null }[];
   days: number;
   matches: Partial<Record<CompetitorStore, StoreMatch>>;
@@ -108,7 +109,11 @@ export function TechPricesPanel({
       const rowPrice = parsePrice(edits[r.id] ?? "");
       if (Number.isNaN(rowPrice)) return `Precio inválido en ${r.productName} · ${r.label}`;
       if (rowPrice !== null) {
-        changes.push({ productId: r.productId, variationIds: r.colors.map((c) => c.variationId), price: rowPrice });
+        changes.push(
+          r.simple
+            ? { productId: r.productId, variationIds: [], simple: true, price: rowPrice }
+            : { productId: r.productId, variationIds: r.colors.map((c) => c.variationId), price: rowPrice },
+        );
         continue;
       }
       for (const c of r.colors) {
@@ -121,7 +126,10 @@ export function TechPricesPanel({
   }
 
   const pendingChanges = collectChanges();
-  const count = typeof pendingChanges === "string" ? 0 : pendingChanges.reduce((n, c) => n + c.variationIds.length, 0);
+  const count =
+    typeof pendingChanges === "string"
+      ? 0
+      : pendingChanges.reduce((n, c) => n + (c.simple ? 1 : c.variationIds.length), 0);
 
   function save() {
     const changes = collectChanges();
@@ -136,7 +144,7 @@ export function TechPricesPanel({
         if (errors.length === 0) setEdits({});
         setSaveMsg({
           ok: errors.length === 0,
-          text: `${updated} variante(s) actualizada(s) en la web.${errors.length ? ` Errores: ${errors.join(" · ")}` : ""}`,
+          text: `${updated} precio(s) actualizado(s) en la web.${errors.length ? ` Errores: ${errors.join(" · ")}` : ""}`,
         });
       } catch (err) {
         console.error("[precios] error subiendo precios:", err);
@@ -210,7 +218,7 @@ export function TechPricesPanel({
             {rows.length === 0 && (
               <TableRow>
                 <TableCell colSpan={stores.length + 5} className="py-6 text-center text-muted-foreground">
-                  No hay productos de tecnología con variantes en la web.
+                  No hay productos de tecnología publicados en la web.
                 </TableCell>
               </TableRow>
             )}

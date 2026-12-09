@@ -13,10 +13,10 @@ const RESEARCH_PROMPT = (model: string, urls: string[]) => `Sos el encargado del
 productos Apple nuevos en Argentina. ${
   urls.length
     ? `Leé ${urls.length > 1 ? "estas páginas" : "esta página"}: ${urls.join(" y ")}, y sacá de ahí los datos del modelo "${model}".`
-    : `Buscá en la web los datos OFICIALES del modelo "${model}" (preferí apple.com y medios de tecnología confiables).`
+    : `Buscá en la web los datos OFICIALES del modelo "${model}" (preferí apple.com o samsung.com y medios de tecnología confiables).`
 } Escribí en español un informe con:
-- familia (iPhone, iPad o MacBook) y nombre comercial exacto;
-- capacidades de almacenamiento disponibles;
+- familia (iPhone, iPad, MacBook, Samsung Galaxy o AirPods) y nombre comercial exacto;
+- capacidades de almacenamiento disponibles (no aplica a AirPods);
 - colores oficiales (con el nombre que se usa en Argentina si es habitual, si no el oficial en inglés);
 - tamaños de pantalla si hay más de uno (iPad, MacBook) y opciones de memoria RAM (MacBook);
 - datos técnicos clave: chip, RAM, pantalla, cámaras, batería, conectividad, sistema operativo;
@@ -88,7 +88,7 @@ const STRUCTURE_SCHEMA = {
   type: Type.OBJECT,
   properties: {
     name: { type: Type.STRING },
-    family: { type: Type.STRING, enum: ["iphone", "ipad", "macbook"] },
+    family: { type: Type.STRING, enum: ["iphone", "ipad", "macbook", "samsung", "airpods"] },
     storages: { type: Type.ARRAY, items: { type: Type.STRING } },
     colors: { type: Type.ARRAY, items: { type: Type.STRING } },
     screens: { type: Type.ARRAY, items: { type: Type.STRING } },
@@ -102,10 +102,10 @@ const STRUCTURE_SCHEMA = {
 export async function structureProduct(model: string, report: string): Promise<ProductDraft> {
   const client = getGeminiClient();
   const prompt = `Con el informe de abajo sobre "${model}", completá los campos:
-- name: nombre comercial (ej. "iPhone 18 Pro Max", "iPad Air M4", "MacBook Air M5 13\\"").
-- family: iphone, ipad o macbook.
-- storages: capacidades como "256GB" o "1TB".
-- colors: nombres de colores.
+- name: nombre comercial (ej. "iPhone 18 Pro Max", "iPad Air M4", "MacBook Air M5 13\\"", "Samsung Galaxy S26 Ultra", "AirPods Pro 3").
+- family: iphone, ipad, macbook, samsung (celulares Samsung Galaxy) o airpods.
+- storages: capacidades como "256GB" o "1TB". En airpods, vacío.
+- colors: nombres de colores. En airpods, vacío.
 - screens: pulgadas ("11", "13") SOLO si el mismo producto se vende en varios tamaños; si no, vacío.
 - rams: GB de RAM ("16", "24") SOLO si es MacBook y hay varias opciones; si no, vacío.
 - description: descripción de venta en español, con el estilo de los ejemplos: primero un

@@ -1,5 +1,6 @@
 import {
   configKey,
+  NO_STORAGE_FAMILIES,
   normalizeModel,
   parseRamGb,
   parseScreen,
@@ -20,6 +21,7 @@ function offer(
   condition: OfferCondition = "new",
 ): CompetitorOffer | null {
   const price = Number(priceUsd);
+  if (NO_STORAGE_FAMILIES.includes(family)) storageGb = 0;
   if (storageGb === null || !Number.isFinite(price) || price <= 0) return null;
   const normalized = normalizeModel(family, rawName);
   let model = normalized.model;
@@ -43,9 +45,9 @@ function offer(
   };
 }
 
-const NORTE_FAMILY: Record<string, TechFamily> = { iphone: "iphone", ipad: "ipad", mac: "macbook" };
+const NORTE_FAMILY: Record<string, TechFamily> = { iphone: "iphone", ipad: "ipad", mac: "macbook", airpods: "airpods" };
 
-/** iPhone Rosario Norte: /api/stock. Nuevos de iPhone, iPad y Mac, y usados/open box de iPhone; sin versiones con celular. */
+/** iPhone Rosario Norte: /api/stock. Nuevos de iPhone, iPad, Mac y AirPods, y usados/open box de iPhone; sin versiones con celular. */
 export function parseRosarioNorte(json: unknown): CompetitorOffer[] {
   const items = (json as { items?: Array<Record<string, unknown>> }).items ?? [];
   const result: CompetitorOffer[] = [];
@@ -67,6 +69,8 @@ const IRC_FAMILY: Record<string, TechFamily> = {
   "usados-premium": "iphone",
   ipad: "ipad",
   macbook: "macbook",
+  samsung: "samsung",
+  airpods: "airpods",
 };
 
 /** iRosarioCentro: /api/products. Con precio en USD; los usados premium y los marcados "[USADA]" son usados. */
@@ -90,6 +94,8 @@ const HUTEC_FAMILY: Array<[string, RegExp, TechFamily]> = [
   ["Celulares", /iphone/i, "iphone"],
   ["Tablets", /ipad/i, "ipad"],
   ["Notebooks", /macbook/i, "macbook"],
+  ["Celulares", /galaxy|samsung/i, "samsung"],
+  ["Audio", /airpods/i, "airpods"],
 ];
 
 function field(block: string, name: string): string | null {
@@ -131,7 +137,9 @@ export function parseHutec(raw: string): CompetitorOffer[] {
     }
     const eje = (que: string) => ejes.find((e) => e.que === que)?.valores[0] ?? "";
     const precio = field(block, "precioUsd");
-    const o = offer(family, nombre, parseStorageGb(eje("Almacenamiento")), precio === "null" ? null : precio, {
+    // En AirPods la versión dice si tiene cancelación de ruido ("Con cancelación de ruido").
+    const modelName = family === "airpods" ? `${nombre} ${eje("Versión")}` : nombre;
+    const o = offer(family, modelName, parseStorageGb(eje("Almacenamiento")), precio === "null" ? null : precio, {
       screen: parseScreen(eje("Pantalla")),
       ramGb: parseRamGb(eje("Memoria")) ?? parseStorageGb(eje("Memoria")),
       chip: eje("Procesador") || null,

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { saveOnlineSaleAction, retrySyncAction } from "@/app/(app)/stock/actions";
 import { useSyncStatus } from "@/components/layout/sync-status-context";
+import { shrinkImageField } from "@/lib/shrink-image";
 import { WooProductLinker } from "@/components/stock/woo-product-linker";
 import type { Article, WcCategory } from "@/lib/supabase/types";
 
@@ -92,6 +93,7 @@ export function OnlineSaleSection({
           action={async (formData) => {
             setPending(true);
             if (formData.get("sell_online") === "on") setSyncing();
+            await shrinkImageField(formData, "image");
             await saveOnlineSaleAction(article.id, formData);
             setPending(false);
           }}

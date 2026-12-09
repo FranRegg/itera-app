@@ -18,6 +18,7 @@ import { suggestPrices } from "@/lib/web-products/suggest";
 import type { ResearchSource } from "@/lib/ai/gemini/product-research";
 import type { StoredOffer } from "@/lib/tech-prices/match";
 import type { CompetitorStore } from "@/lib/supabase/types";
+import { shrinkImage } from "@/lib/shrink-image";
 import { STORE_NOTES } from "@/lib/tech-prices/stores";
 
 const MAX_PHOTOS = 12;
@@ -142,12 +143,12 @@ export function NewProductForm() {
     for (const [i, file] of list.entries()) {
       const fd = new FormData();
       fd.set("batch", batchId.current);
-      fd.set("photo", file);
+      fd.set("photo", await shrinkImage(file));
       let r: { url: string } | { error: string };
       try {
         r = await uploadPhotoAction(fd);
       } catch {
-        r = { error: `${file.name}: no se pudo subir (¿pesa más de 10 MB?)` };
+        r = { error: `${file.name}: no se pudo subir (¿pesa demasiado?)` };
       }
       const key = added[i].key;
       if ("url" in r) urls.push({ key, url: r.url });

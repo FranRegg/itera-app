@@ -18,6 +18,7 @@ import {
   type ListKind,
 } from "@/lib/price-list/story";
 import type { CompetitorStore } from "@/lib/supabase/types";
+import { shrinkImage } from "@/lib/shrink-image";
 
 const STORE_LABELS: Record<CompetitorStore, string> = {
   rosario_norte: "iPhone Rosario Norte",
@@ -71,9 +72,10 @@ export function PriceListEditor({ today }: { today: string }) {
     setError(null);
     setStories([]);
     const fd = new FormData();
-    fd.append("image", file);
     fd.append("kind", kind);
     startReading(async () => {
+      // Más resolución que una foto de producto: Gemini tiene que leer los precios.
+      fd.append("image", await shrinkImage(file, 2400));
       const result = await readPriceListAction(fd);
       if (!result.ok) {
         setError(result.error);

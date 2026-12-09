@@ -2,7 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -16,11 +16,12 @@ import {
 import {
   readCompetitorsAction,
   saveTechPricesAction,
+  setTechStockAction,
   type TechPriceChange,
 } from "@/app/(app)/precios/tech-actions";
 import type { CompetitorStore } from "@/lib/supabase/types";
 import type { StoreMatch } from "@/lib/tech-prices/match";
-import { STALE_DAYS } from "@/lib/tech-prices/group";
+import { rowStock, STALE_DAYS, type TechColor } from "@/lib/tech-prices/group";
 import { STORE_NOTES } from "@/lib/tech-prices/stores";
 
 
@@ -32,7 +33,7 @@ export type TechPanelRow = {
   price: number | null;
   varies: boolean;
   simple: boolean;
-  colors: { variationId: number; color: string; price: number | null }[];
+  colors: TechColor[];
   days: number;
   matches: Partial<Record<CompetitorStore, StoreMatch>>;
   lowest: number | null;
@@ -57,6 +58,40 @@ function parsePrice(text: string): number | null {
   if (t === "") return null;
   const n = Number(t);
   return Number.isFinite(n) && n > 0 ? n : NaN;
+}
+
+/** Botón de stock: con stock ofrece "Sin stock"; sin stock muestra el estado y ofrece reponer. Cambia la web al instante. */
+function StockButton({
+  inStock,
+  pending,
+  disabled,
+  label,
+  onToggle,
+}: {
+  inStock: boolean;
+  pending: boolean;
+  disabled: boolean;
+  label: string;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-1.5 whitespace-nowrap">
+      {!inStock && (
+        <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">Sin stock</span>
+      )}
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="h-7 px-2 text-xs"
+        onClick={onToggle}
+        disabled={disabled}
+        aria-label={`${inStock ? "Marcar sin stock" : "Volver a poner en stock"} ${label}`}
+      >
+        {pending ? <Loader2 className="size-3 animate-spin" /> : inStock ? "Sin stock" : "Reponer"}
+      </Button>
+    </div>
+  );
 }
 
 export function TechPricesPanel({
@@ -155,6 +190,24 @@ export function TechPricesPanel({
 
   const setEdit = (key: string, value: string) => setEdits((e) => ({ ...e, [key]: value }));
 
+  // Cambio de stock en curso (clave de fila o "v<idVariante>"); uno por vez.
+  const [stockPending, setStockPending] = useState<string | null>(null);
+  const [stockError, setStockError] = useState<string | null>(null);
+
+  async function changeStock(key: string, row: TechPanelRow, variationIds: number[], inStock: boolean) {
+    setStockError(null);
+    setStockPending(key);
+    try {
+      const r = await setTechStockAction({ productId: row.productId, simple: row.simple, variationIds, inStock });
+      if (!r.ok) setStockError(`${row.productName} ${row.label}: ${r.error}`);
+    } catch (err) {
+      console.error("[precios] error cambiando el stock:", err);
+      setStockError(`${row.productName} ${row.label}: no se pudo cambiar el stock en la web.`);
+    } finally {
+      setStockPending(null);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -197,6 +250,8 @@ export function TechPricesPanel({
         </div>
       </div>
 
+      {stockError && <p className="text-sm text-destructive">{stockError}</p>}
+
       <div className="overflow-x-auto rounded-lg border">
         <Table>
           <TableHeader>
@@ -211,13 +266,14 @@ export function TechPricesPanel({
               ))}
               <TableHead className="text-right">Más bajo</TableHead>
               <TableHead className="text-right">Sin revisar</TableHead>
+              <TableHead>Stock</TableHead>
               <TableHead className="w-32">Precio nuevo</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={stores.length + 5} className="py-6 text-center text-muted-foreground">
+                <TableCell colSpan={stores.length + 6} className="py-6 text-center text-muted-foreground">
                   No hay productos de tecnología publicados en la web.
                 </TableCell>
               </TableRow>
@@ -226,18 +282,38 @@ export function TechPricesPanel({
               const isStale = r.days > STALE_DAYS;
               const expanded = open[r.id] ?? false;
               const cheaper = r.lowest !== null && r.price !== null && r.lowest < r.price;
+              const stock = rowStock(r);
+              const manyColors = r.colors.length > 1;
+              const toggleOpen = () => setOpen((o) => ({ ...o, [r.id]: !expanded }));
               return (
                 <Fragment key={r.id}>
                   <TableRow className={isStale ? "bg-amber-50/60" : ""}>
                     <TableCell>
-                      <div className="font-medium">{r.productName}</div>
-                      <div className="text-xs text-muted-foreground">{r.label}</div>
+                      <div className={`font-medium ${stock.status === "out" ? "text-muted-foreground line-through" : ""}`}>
+                        {r.productName}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                        {r.label}
+                        {manyColors && !r.varies && (
+                          <button
+                            type="button"
+                            onClick={toggleOpen}
+                            className="inline-flex items-center gap-0.5 text-primary hover:underline"
+                          >
+                            {expanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+                            colores
+                          </button>
+                        )}
+                      </div>
+                      {stock.status === "partial" && (
+                        <div className="text-xs text-amber-700">Sin stock: {stock.outColors.join(", ")}</div>
+                      )}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
                       {r.varies ? (
                         <button
                           type="button"
-                          onClick={() => setOpen((o) => ({ ...o, [r.id]: !expanded }))}
+                          onClick={toggleOpen}
                           className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
                         >
                           {expanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
@@ -262,6 +338,18 @@ export function TechPricesPanel({
                       {r.days} {r.days === 1 ? "día" : "días"}
                     </TableCell>
                     <TableCell>
+                      <StockButton
+                        inStock={stock.status !== "out"}
+                        pending={stockPending === r.id}
+                        disabled={stockPending !== null}
+                        label={`${r.productName} ${r.label}`}
+                        onToggle={() =>
+                          // Con algún color sin stock, el botón deja toda la fila sin stock; toda sin stock, la repone.
+                          changeStock(r.id, r, r.colors.map((c) => c.variationId), stock.status === "out")
+                        }
+                      />
+                    </TableCell>
+                    <TableCell>
                       <Input
                         inputMode="decimal"
                         placeholder={r.varies ? "todos" : ""}
@@ -272,13 +360,24 @@ export function TechPricesPanel({
                       />
                     </TableCell>
                   </TableRow>
-                  {r.varies &&
+                  {manyColors &&
                     expanded &&
                     r.colors.map((c) => (
                       <TableRow key={c.variationId} className="bg-muted/30 text-sm">
-                        <TableCell className="pl-8 text-muted-foreground">{c.color}</TableCell>
+                        <TableCell className={`pl-8 text-muted-foreground ${c.inStock ? "" : "line-through"}`}>
+                          {c.color}
+                        </TableCell>
                         <TableCell className="text-right whitespace-nowrap">{usd(c.price)}</TableCell>
                         <TableCell colSpan={stores.length + 2} />
+                        <TableCell>
+                          <StockButton
+                            inStock={c.inStock}
+                            pending={stockPending === `v${c.variationId}`}
+                            disabled={stockPending !== null}
+                            label={`${r.productName} ${r.label} ${c.color}`}
+                            onToggle={() => changeStock(`v${c.variationId}`, r, [c.variationId], !c.inStock)}
+                          />
+                        </TableCell>
                         <TableCell>
                           <Input
                             inputMode="decimal"

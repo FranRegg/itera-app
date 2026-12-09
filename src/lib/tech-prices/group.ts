@@ -12,7 +12,11 @@ export type WebVariation = {
   price: number | null;
   dateModified: string;
   attrs: Record<string, string>;
+  /** false = "sin existencias" en la web; sin dato se toma como que hay. */
+  inStock?: boolean;
 };
+
+export type TechColor = { variationId: number; color: string; price: number | null; inStock: boolean };
 
 export type TechRow = {
   productId: number;
@@ -25,15 +29,25 @@ export type TechRow = {
   /** Producto sin variantes (ej. AirPods): su precio se cambia en el producto, no en variantes. */
   simple: boolean;
   /** En un producto simple hay un solo "color", con el id del producto como variationId. */
-  colors: { variationId: number; color: string; price: number | null }[];
+  colors: TechColor[];
   lastModified: string;
 };
+
+export type RowStock = { status: "in" | "out" | "partial"; outColors: string[] };
+
+/** Stock de una fila: todos los colores con stock, ninguno, o algunos (y cuáles no). */
+export function rowStock(row: Pick<TechRow, "colors">): RowStock {
+  const outColors = row.colors.filter((c) => !c.inStock).map((c) => c.color);
+  const status = outColors.length === 0 ? "in" : outColors.length === row.colors.length ? "out" : "partial";
+  return { status, outColors };
+}
 
 /** Fila de un producto sin variantes: sin almacenamiento ni colores. */
 export function simpleProductRow(
   product: { id: number; name: string; family: TechFamily },
   price: number | null,
   dateModified: string,
+  inStock = true,
 ): TechRow {
   const { model, screen } = normalizeModel(product.family, product.name);
   return {
@@ -44,7 +58,7 @@ export function simpleProductRow(
     price,
     varies: false,
     simple: true,
-    colors: [{ variationId: product.id, color: "—", price }],
+    colors: [{ variationId: product.id, color: "—", price, inStock }],
     lastModified: dateModified,
   };
 }
@@ -96,7 +110,7 @@ export function groupVariations(
       };
       groups.set(id, row);
     }
-    row.colors.push({ variationId: v.id, color: attr(v.attrs, "Color") || "—", price: v.price });
+    row.colors.push({ variationId: v.id, color: attr(v.attrs, "Color") || "—", price: v.price, inStock: v.inStock ?? true });
     if (v.dateModified > row.lastModified) row.lastModified = v.dateModified;
   }
 

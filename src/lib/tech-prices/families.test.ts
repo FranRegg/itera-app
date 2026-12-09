@@ -114,7 +114,7 @@ describe("filas de la web", () => {
       price: 230,
       varies: false,
       simple: true,
-      colors: [{ variationId: 990, color: "—", price: 230 }],
+      colors: [{ variationId: 990, color: "—", price: 230, inStock: true }],
       lastModified: "2026-11-20T10:00:00",
     });
   });

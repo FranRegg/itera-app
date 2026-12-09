@@ -26,7 +26,7 @@ describe("groupVariations", () => {
   it("si los colores tienen precios distintos, varía y no hay precio único", () => {
     expect(pm[1]).toMatchObject({ varies: true, price: null });
     expect(pm[1].colors).toHaveLength(3);
-    expect(pm[1].colors.find((c) => c.color === "Naranja")).toEqual({ variationId: 3, color: "Naranja", price: 1650 });
+    expect(pm[1].colors.find((c) => c.color === "Naranja")).toEqual({ variationId: 3, color: "Naranja", price: 1650, inStock: true });
   });
   it("la última modificación es la más reciente del grupo", () => {
     expect(pm[1].lastModified).toBe("2026-05-27T10:00:00");

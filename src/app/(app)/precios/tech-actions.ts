@@ -2,7 +2,28 @@
 
 import { revalidatePath } from "next/cache";
 import { readCompetitors } from "@/lib/services/competitors";
-import { updateSimpleProductPrice, updateVariationPrices } from "@/lib/woocommerce/tech-products";
+import { setStock, updateSimpleProductPrice, updateVariationPrices } from "@/lib/woocommerce/tech-products";
+
+/** Marca sin stock momentáneamente (o de nuevo con stock) una fila entera, un color o un producto simple. */
+export async function setTechStockAction(input: {
+  productId: number;
+  simple: boolean;
+  variationIds: number[];
+  inStock: boolean;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { productId, simple, inStock } = input;
+  const variationIds = input.variationIds.filter((id) => Number.isInteger(id) && id > 0);
+  if (!Number.isInteger(productId) || productId <= 0) return { ok: false, error: "Producto inválido" };
+  if (!simple && variationIds.length === 0) return { ok: false, error: "No hay variantes para cambiar" };
+  try {
+    await setStock(simple ? { productId, simple: true } : { productId, simple: false, variationIds }, inStock);
+  } catch (err) {
+    console.error(`[precios] no se pudo cambiar el stock del producto ${productId}:`, err);
+    return { ok: false, error: err instanceof Error ? err.message : "No se pudo cambiar el stock en la web" };
+  }
+  revalidatePath("/precios");
+  return { ok: true };
+}
 
 /** `simple`: producto sin variantes (ej. AirPods); el precio va al producto y variationIds queda vacío. */
 export type TechPriceChange = { productId: number; variationIds: number[]; price: number; simple?: boolean };

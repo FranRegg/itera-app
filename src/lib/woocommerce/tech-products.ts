@@ -10,12 +10,14 @@ type WcProductRaw = {
   type: string;
   regular_price: string;
   date_modified: string;
+  stock_status: string;
   categories: { id: number }[];
 };
 type WcVariationRaw = {
   id: number;
   regular_price: string;
   date_modified: string;
+  stock_status: string;
   attributes: { name: string; option: string }[];
 };
 
@@ -83,7 +85,9 @@ export async function listTechRows(): Promise<TechRow[]> {
       if (!family) return [];
       if (p.type === "simple") {
         const price = p.regular_price ? Number(p.regular_price) : null;
-        return [simpleProductRow({ id: p.id, name: p.name, family }, price, p.date_modified)];
+        return [
+          simpleProductRow({ id: p.id, name: p.name, family }, price, p.date_modified, p.stock_status !== "outofstock"),
+        ];
       }
       if (p.type !== "variable") return [];
       const { data } = await client.get(`products/${p.id}/variations`, { per_page: 100 });
@@ -92,6 +96,7 @@ export async function listTechRows(): Promise<TechRow[]> {
         price: v.regular_price ? Number(v.regular_price) : null,
         dateModified: v.date_modified,
         attrs: Object.fromEntries(v.attributes.map((a) => [a.name, a.option])),
+        inStock: v.stock_status !== "outofstock",
       }));
       return groupVariations({ id: p.id, name: p.name, family }, variations);
     }),
@@ -103,6 +108,26 @@ export async function listTechRows(): Promise<TechRow[]> {
         a.config.family.localeCompare(b.config.family) ||
         a.productName.localeCompare(b.productName, undefined, { numeric: true }),
     );
+}
+
+const stockStatus = (inStock: boolean) => (inStock ? "instock" : "outofstock");
+
+/**
+ * Marca con o sin existencias un producto simple o varias variantes de uno variable. La web no lleva
+ * cantidades (manage_stock apagado), así que alcanza con el estado; WooCommerce recalcula el del producto.
+ */
+export async function setStock(
+  target: { productId: number; simple: true } | { productId: number; simple: false; variationIds: number[] },
+  inStock: boolean,
+): Promise<void> {
+  const client = getWooCommerceClient();
+  if (target.simple) {
+    await client.put(`products/${target.productId}`, { stock_status: stockStatus(inStock) });
+    return;
+  }
+  await client.post(`products/${target.productId}/variations/batch`, {
+    update: target.variationIds.map((id) => ({ id, stock_status: stockStatus(inStock) })),
+  });
 }
 
 /** Actualiza el precio (USD) de un producto sin variantes. */

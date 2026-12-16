@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { Fragment, useCallback, useState, useTransition } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Loader2, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -98,12 +98,10 @@ export function TechPricesPanel({
   rows,
   stores,
   dollar,
-  autoRead,
 }: {
   rows: TechPanelRow[];
   stores: StoreStatus[];
   dollar: number | null;
-  autoRead: boolean;
 }) {
   // Precio nuevo por fila (clave = id de fila) o por color (clave = "v<idVariante>").
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -112,8 +110,6 @@ export function TechPricesPanel({
   const [saving, startSaving] = useTransition();
   const [readMsg, setReadMsg] = useState<string | null>(null);
   const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const started = useRef(false);
-
   const read = useCallback(() => {
     setReadMsg(null);
     startReading(async () => {
@@ -128,13 +124,7 @@ export function TechPricesPanel({
     });
   }, []);
 
-  useEffect(() => {
-    // El ref evita una segunda lectura (StrictMode monta dos veces en desarrollo).
-    if (autoRead && !started.current) {
-      started.current = true;
-      read();
-    }
-  }, [autoRead, read]);
+  // La competencia se lee solo a mano (botón "Actualizar competencia"), nunca sola.
 
   const stale = rows.filter((r) => r.days > STALE_DAYS).length;
 

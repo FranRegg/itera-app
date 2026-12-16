@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   cheapestByArticle,
   diffReading,
-  isCheckDue,
   priceIncreases,
   wasSeenInLastCheck,
 } from "./changes";
@@ -46,20 +45,6 @@ describe("priceIncreases", () => {
       ["b", 50],
       ["a", 10],
     ]);
-  });
-});
-
-describe("isCheckDue", () => {
-  const now = Date.parse("2026-12-10T12:00:00Z");
-
-  it("sin links no hay nada que revisar", () => {
-    expect(isCheckDue([], now)).toBe(false);
-  });
-
-  it("revisa si algún link nunca se revisó o tiene más de un día", () => {
-    expect(isCheckDue(["2026-12-10T08:00:00Z", null], now)).toBe(true);
-    expect(isCheckDue(["2026-12-09T11:00:00Z"], now)).toBe(true);
-    expect(isCheckDue(["2026-12-10T08:00:00Z"], now)).toBe(false);
   });
 });
 

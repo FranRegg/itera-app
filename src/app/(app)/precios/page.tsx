@@ -6,7 +6,7 @@ import { getPricingSettings, listArticlesWithoutCost } from "@/lib/services/pric
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MarginsPanel } from "@/components/prices/margins-panel";
 import { CategorySuggestions } from "@/components/prices/category-suggestions";
-import { isCheckDue, priceIncreases, wasSeenInLastCheck } from "@/lib/prices/changes";
+import { priceIncreases, wasSeenInLastCheck } from "@/lib/prices/changes";
 import { formatMoney } from "@/lib/finance/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -62,7 +62,7 @@ export default async function PreciosPage() {
         description={
           lastCheck ? `Última revisión: ${dateTime.format(new Date(lastCheck))}` : "Todavía no se revisó nada."
         }
-        actions={sources.length > 0 && <PriceChecker autoStart={isCheckDue(lastChecks)} />}
+        actions={sources.length > 0 && <PriceChecker />}
       />
 
       <Tabs defaultValue="proveedores" className="space-y-4">
@@ -263,7 +263,7 @@ export default async function PreciosPage() {
               {tech.error ? (
                 <p className="text-sm text-destructive">{tech.error}</p>
               ) : (
-                <TechPricesPanel rows={tech.rows} stores={tech.stores} dollar={tech.dollar} autoRead={tech.autoRead} />
+                <TechPricesPanel rows={tech.rows} stores={tech.stores} dollar={tech.dollar} />
               )}
             </CardContent>
           </Card>

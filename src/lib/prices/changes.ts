@@ -36,11 +36,6 @@ export function priceIncreases<
     .sort((a, b) => b.changePct - a.changePct);
 }
 
-/** True si algún link nunca se revisó o su última revisión tiene más de un día. */
-export function isCheckDue(lastChecks: (string | null)[], nowMs: number = Date.now()): boolean {
-  return lastChecks.some((c) => c === null || nowMs - Date.parse(c) > DAY_MS);
-}
-
 /** En un listado: ¿el producto apareció en la última revisión del link? */
 export function wasSeenInLastCheck(lastSeenAt: string, lastCheckedAt: string | null): boolean {
   return lastCheckedAt === null || Date.parse(lastSeenAt) >= Date.parse(lastCheckedAt);

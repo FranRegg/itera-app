@@ -4,11 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import type { Currency, PriceSource, PriceSourceKind, TrackedProduct } from "@/lib/supabase/types";
 import { extractStructuredPrice, htmlToText } from "@/lib/prices/html";
 import { isAllowedByRobots } from "@/lib/prices/robots";
+import { ACCEPT_PAGE, browserHeaders } from "@/lib/prices/browser-headers";
 import { cheapestByArticle, diffReading } from "@/lib/prices/changes";
 import type { PageReading } from "@/lib/prices/ai-response";
 import { readListWithAi, readProductWithAi } from "@/lib/ai/gemini/read-prices";
 
-const USER_AGENT = "Mozilla/5.0 (compatible; ITeraPrecios/1.0)";
 const TIMEOUT_MS = 15_000;
 const PAUSE_MS = 3_000;
 
@@ -28,7 +28,8 @@ function sleep(ms: number): Promise<void> {
 
 async function download(url: string): Promise<Response> {
   return fetch(url, {
-    headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/xhtml+xml" },
+    // Como un navegador común: nunca con el nombre del negocio (ver browser-headers).
+    headers: browserHeaders(ACCEPT_PAGE),
     signal: AbortSignal.timeout(TIMEOUT_MS),
     cache: "no-store",
   });

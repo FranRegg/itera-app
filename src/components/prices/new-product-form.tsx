@@ -27,6 +27,7 @@ const STORES: { store: CompetitorStore; label: string }[] = [
   { store: "rosario_norte", label: "Rosario Norte" },
   { store: "irosariocentro", label: "iRosarioCentro" },
   { store: "hutec", label: "Hutec" },
+  { store: "star", label: "Star" },
 ];
 
 type Photo = { key: string; name: string; url: string | null; color: string; error: string | null };

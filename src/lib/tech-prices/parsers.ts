@@ -149,6 +149,52 @@ export function parseHutec(raw: string): CompetitorOffer[] {
   return result;
 }
 
+const decodeEntities = (s: string) =>
+  s
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+
+/** Modelo de iPad de Star con el formato de las otras tiendas ("air m4", "11 a16", "mini"). */
+function starIpadModel(title: string, screen: string | null): string | null {
+  const line = title.match(/^\s*ipad\s+(air|pro|mini)\b/i)?.[1].toLowerCase() ?? null;
+  const chip = title.match(/\b(m\d|a\d{2}(?:\s+pro)?)\b/i)?.[1].toLowerCase().replace(/\s+/g, " ") ?? null;
+  if (line) return chip ? `${line} ${chip}` : line;
+  // iPad común: las otras tiendas lo nombran por la pantalla ("iPad 11" → "11 a16").
+  return screen ? `${screen}${chip ? ` ${chip}` : ""}` : null;
+}
+
+/**
+ * Star Computación: listados HTML de categoría (precios en pesos). Se toman título y precio de
+ * cada tarjeta y se pasan a dólares con `arsPerUsd`. Solo iPhone e iPad nuevos: en los MacBook el
+ * título no dice almacenamiento ni RAM, así que no se pueden comparar.
+ */
+export function parseStar(html: string, arsPerUsd: number): CompetitorOffer[] {
+  const cards = html.matchAll(/<div class="title">([^<]*)<\/div>\s*<div class="price">([^<]*)<\/div>/g);
+  const result: CompetitorOffer[] = [];
+  for (const [, rawTitle, rawPrice] of cards) {
+    const title = decodeEntities(rawTitle).replace(/\s+/g, " ").trim();
+    const ars = Number(rawPrice.match(/ARS\s*([\d.]+)/i)?.[1].replace(/\./g, ""));
+    if (!Number.isFinite(ars) || ars <= 0 || /usad|reacondicionad|open\s*box|refurb/i.test(title)) continue;
+    const usd = Math.round(ars / arsPerUsd);
+
+    const iphone = title.match(/^\s*iphone\s+(.+?)\s+(?:de\s+)?(\d+(?:\.\d+)?\s*(?:gb|tb))\b/i);
+    if (iphone) {
+      const o = offer("iphone", `iPhone ${iphone[1]}`, parseStorageGb(iphone[2]), usd);
+      if (o) result.push({ ...o, name: title });
+      continue;
+    }
+    if (/^\s*ipad\b/i.test(title) && !/cellular|wi-?fi\s*\+|\b5g\b|\blte\b/i.test(title)) {
+      const screen = parseScreen(title);
+      const model = starIpadModel(title, screen);
+      if (!model) continue;
+      const o = offer("ipad", model, parseStorageGb(title), usd, { screen });
+      if (o) result.push({ ...o, name: title });
+    }
+  }
+  return result;
+}
+
 /** Una oferta por configuración (clave + pantalla + RAM + condición): la más barata. */
 export function cheapestByConfig(offers: CompetitorOffer[]): CompetitorOffer[] {
   const best = new Map<string, CompetitorOffer>();

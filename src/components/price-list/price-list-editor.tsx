@@ -24,6 +24,7 @@ const STORE_LABELS: Record<CompetitorStore, string> = {
   rosario_norte: "iPhone Rosario Norte",
   irosariocentro: "iRosarioCentro",
   hutec: "Hutec",
+  star: "Star Computación",
 };
 
 type Row = PriceListItem & { priceUsd: number; edited: boolean; selected: boolean };

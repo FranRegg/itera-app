@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cheapestByConfig, parseHutec, parseIRosarioCentro, parseRosarioNorte } from "./parsers";
+import { cheapestByConfig, parseHutec, parseIRosarioCentro, parseRosarioNorte, parseStar } from "./parsers";
 
 const fixture = (name: string) => readFileSync(join(__dirname, "__fixtures__", name), "utf8");
 
@@ -98,6 +98,47 @@ describe("parseHutec", () => {
   });
   it("MacBook Neo: no agrega un chip que no es M", () => {
     expect(offers.find((o) => o.config.family === "macbook")?.config.model).toBe("neo");
+  });
+});
+
+describe("parseStar", () => {
+  // Dólar de prueba: 1.500 pesos por dólar.
+  const offers = parseStar(fixture("star.html"), 1500);
+  const card = (title: string, price: string) =>
+    `<div class="title">${title}</div>\n\t\t<div class="price">${price}\t\t</div>`;
+
+  it("iPhone e iPad con precio (sin CONSULTAR), en dólares al cambio dado", () => {
+    expect(offers.filter((o) => o.config.family === "iphone")).toHaveLength(3);
+    expect(offers.filter((o) => o.config.family === "ipad")).toHaveLength(6);
+    expect(offers.every((o) => o.condition === "new")).toBe(true);
+  });
+  it("iPhone: modelo sin 5G, color ni año", () => {
+    expect(offers[0]).toMatchObject({
+      config: { family: "iphone", model: "18 pro max", storageGb: 512, screen: null, ramGb: null },
+      priceUsd: 2069, // 3.103.650 / 1.500 redondeado
+    });
+    expect(offers.find((o) => o.config.storageGb === 1024)?.config.model).toBe("17 pro max");
+  });
+  it("iPhone con 'de' antes de la capacidad", () => {
+    const [o] = parseStar(card("Iphone 17 de 256gb 5G sage (2025)", "ARS 1727100"), 1500);
+    expect(o.config).toMatchObject({ model: "17", storageGb: 256 });
+  });
+  it("iPad: chip en el modelo y pantalla aparte, como las otras tiendas", () => {
+    const ipads = offers.filter((o) => o.config.family === "ipad").map((o) => o.config);
+    expect(ipads).toContainEqual(expect.objectContaining({ model: "air m4", screen: "13", storageGb: 256 }));
+    expect(ipads).toContainEqual(expect.objectContaining({ model: "air m4", screen: "11", storageGb: 256 }));
+    expect(ipads).toContainEqual(expect.objectContaining({ model: "pro m5", screen: "13", storageGb: 256 }));
+    expect(ipads).toContainEqual(expect.objectContaining({ model: "pro m4", screen: "11", storageGb: 512 }));
+    expect(ipads).toContainEqual(expect.objectContaining({ model: "11 a16", screen: "11", storageGb: 256 }));
+    expect(ipads).toContainEqual(expect.objectContaining({ model: "mini", screen: "8", storageGb: 64 }));
+  });
+  it("descarta iPad con celular, otros productos y usados", () => {
+    const html = [
+      card("Ipad Air 11'' 256gb Wi-Fi + Cellular Chip M4 Blue", "ARS 2000000"),
+      card("Funda iPhone 17 Pro", "ARS 20000"),
+      card("Iphone 15 128gb Usado", "ARS 600000"),
+    ].join("\n");
+    expect(parseStar(html, 1500)).toEqual([]);
   });
 });
 

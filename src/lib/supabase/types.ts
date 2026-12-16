@@ -294,7 +294,7 @@ export type PricingSettings = {
   last_run_summary: PricingRunSummary | null;
 };
 
-export type CompetitorStore = "rosario_norte" | "irosariocentro" | "hutec";
+export type CompetitorStore = "rosario_norte" | "irosariocentro" | "hutec" | "star";
 
 export type CompetitorPriceRow = {
   id: string;

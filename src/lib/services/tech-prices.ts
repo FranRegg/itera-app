@@ -14,6 +14,17 @@ export type TechPricesData = {
   error: string | null;
 };
 
+/** Motivo legible de un fallo de WooCommerce (sin datos sensibles), para verlo en producción sin abrir los logs. */
+function describeWcError(err: unknown): string {
+  const e = err as { message?: string; code?: string; response?: { status?: number; data?: { code?: string; message?: string } } };
+  const status = e?.response?.status;
+  if (status) {
+    const detail = e.response?.data?.message ?? e.response?.data?.code ?? "";
+    return `HTTP ${status}${detail ? ` — ${String(detail).slice(0, 200)}` : ""}`;
+  }
+  return [e?.code, e?.message].filter(Boolean).join(" — ").slice(0, 200) || "error desconocido";
+}
+
 /** Todo lo que necesita la pestaña "Tecnología". Si la web falla, devuelve el error sin romper la página. */
 export async function getTechPricesData(): Promise<TechPricesData> {
   let reads: Awaited<ReturnType<typeof listCompetitorReads>>;
@@ -64,7 +75,7 @@ export async function getTechPricesData(): Promise<TechPricesData> {
     });
   } catch (err) {
     console.error("[precios] no se pudieron leer los productos de tecnología:", err);
-    error = "No se pudieron leer los productos de la web (WooCommerce).";
+    error = `No se pudieron leer los productos de la web (WooCommerce): ${describeWcError(err)}`;
   }
 
   return {

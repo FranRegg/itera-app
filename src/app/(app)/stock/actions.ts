@@ -51,15 +51,46 @@ export async function createArticleAction(formData: FormData) {
   redirect(`/stock/${article.id}`);
 }
 
-export async function updateArticleAction(id: string, formData: FormData) {
-  await updateArticle(id, {
-    name: String(formData.get("name") || "").trim(),
-    sku: (formData.get("sku") as string) || null,
-    category_id: (formData.get("category_id") as string) || null,
-    stock_minimo: Number(formData.get("stock_minimo") || 0),
-  });
+export async function updateArticleAction(
+  id: string,
+  formData: FormData,
+): Promise<{ error: string | null }> {
+  const name = String(formData.get("name") || "").trim();
+  if (!name) return { error: "El nombre es obligatorio." };
+  const stock_minimo = Number(formData.get("stock_minimo") || 0);
+  if (!Number.isFinite(stock_minimo) || stock_minimo < 0) {
+    return { error: "El stock mínimo tiene que ser un número mayor o igual a 0." };
+  }
+  const category_id = (formData.get("category_id") as string) || null;
+
+  const previous = await getArticle(id);
+  if (!previous) return { error: "El artículo no existe." };
+
+  try {
+    await updateArticle(id, {
+      name,
+      sku: String(formData.get("sku") || "").trim() || null,
+      category_id,
+      stock_minimo,
+    });
+  } catch (err) {
+    // 23505 = unique_violation: el SKU es único, incluso contra artículos borrados.
+    if ((err as { code?: string }).code === "23505") {
+      return { error: "Ya hay otro artículo con ese SKU (puede ser uno borrado)." };
+    }
+    throw err;
+  }
+
+  if (previous.category_id !== category_id) {
+    // Otra categoría puede tener otro margen: actualizar el precio automático.
+    await recalculateAutoPrices().catch((err) => {
+      console.error("[stock] falló el recálculo de precios tras cambiar la categoría:", err);
+    });
+  }
+
   revalidatePath(`/stock/${id}`);
   revalidatePath("/stock");
+  return { error: null };
 }
 
 export async function deactivateArticleAction(id: string) {

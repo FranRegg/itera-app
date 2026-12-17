@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getArticle, getPriceHistory, listMovements } from "@/lib/services/stock";
+import { getArticle, getPriceHistory, listCategories, listMovements } from "@/lib/services/stock";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -16,6 +16,7 @@ import { RegisterPurchaseDialog } from "@/components/stock/register-purchase-dia
 import { AdjustStockDialog } from "@/components/stock/adjust-stock-dialog";
 import { OnlineSaleSection } from "@/components/stock/online-sale-section";
 import { effectiveMargin } from "@/lib/pricing/auto-price";
+import { EditArticleDialog } from "@/components/stock/edit-article-dialog";
 import { DeleteArticleDialog } from "@/components/stock/delete-article-dialog";
 import { listWcCategories } from "@/lib/woocommerce/categories";
 
@@ -36,9 +37,10 @@ export default async function ArticuloDetallePage({
   const article = await getArticle(id);
   if (!article) notFound();
 
-  const [history, movements, wcCategories] = await Promise.all([
+  const [history, movements, categories, wcCategories] = await Promise.all([
     getPriceHistory(id),
     listMovements(id),
+    listCategories(),
     listWcCategories().catch(() => []),
   ]);
 
@@ -61,7 +63,17 @@ export default async function ArticuloDetallePage({
           </p>
         </div>
         {article.is_active && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <EditArticleDialog
+              article={{
+                id: article.id,
+                name: article.name,
+                sku: article.sku,
+                category_id: article.category_id,
+                stock_minimo: article.stock_minimo,
+              }}
+              categories={categories.map((c) => ({ id: c.id, name: c.name }))}
+            />
             <AdjustStockDialog articleId={article.id} />
             <RegisterPurchaseDialog articleId={article.id} />
             <DeleteArticleDialog

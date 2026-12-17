@@ -292,6 +292,8 @@ export type PricingSettings = {
   rounding: number;
   last_run_at: string | null;
   last_run_summary: PricingRunSummary | null;
+  /** Última vez que se marcaron todos los precios de tecnología como revisados (migración 0020). */
+  tech_reviewed_at: string | null;
 };
 
 export type CompetitorStore = "rosario_norte" | "irosariocentro" | "hutec" | "star";

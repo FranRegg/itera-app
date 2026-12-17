@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { readCompetitors } from "@/lib/services/competitors";
+import { markTechReviewed } from "@/lib/services/tech-prices";
 import { setStock, updateSimpleProductPrice, updateVariationPrices } from "@/lib/woocommerce/tech-products";
 
 /** Marca sin stock momentáneamente (o de nuevo con stock) una fila entera, un color o un producto simple. */
@@ -27,6 +28,18 @@ export async function setTechStockAction(input: {
 
 /** `simple`: producto sin variantes (ej. AirPods); el precio va al producto y variationIds queda vacío. */
 export type TechPriceChange = { productId: number; variationIds: number[]; price: number; simple?: boolean };
+
+/** "Marcar todo como revisado": apaga los avisos de precios viejos por otros 7 días, sin tocar la web. */
+export async function markTechReviewedAction(): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await markTechReviewed();
+  } catch (err) {
+    console.error("[precios] no se pudo marcar tecnología como revisada:", err);
+    return { ok: false, error: "No se pudo guardar la revisión. ¿Corriste la migración 0020?" };
+  }
+  revalidatePath("/precios");
+  return { ok: true };
+}
 
 export async function readCompetitorsAction() {
   const result = await readCompetitors();

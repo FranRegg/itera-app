@@ -1,6 +1,7 @@
 import "server-only";
 import { COMPETITOR_STORES, listCompetitorPrices, listCompetitorReads } from "@/lib/services/competitors";
 import { getTodayPricingDollar } from "@/lib/services/pricing-dollar";
+import { createClient } from "@/lib/supabase/server";
 import { listTechRows } from "@/lib/woocommerce/tech-products";
 import { daysSince, STALE_DAYS } from "@/lib/tech-prices/group";
 import { lowestMatch, matchOffers } from "@/lib/tech-prices/match";
@@ -13,6 +14,27 @@ export type TechPricesData = {
   stale: number;
   error: string | null;
 };
+
+/** Fecha de la última vez que se marcaron todos los precios como revisados (null si nunca, o sin la migración 0020). */
+async function getTechReviewedAt(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("pricing_settings").select("tech_reviewed_at").eq("id", true).single();
+  if (error) {
+    console.error("[precios] no se pudo leer la última revisión de tecnología (¿falta la migración 0020?):", error);
+    return null;
+  }
+  return (data as { tech_reviewed_at: string | null }).tech_reviewed_at;
+}
+
+/** Marca todos los precios de tecnología como revisados ahora: el contador de días vuelve a cero. */
+export async function markTechReviewed(): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("pricing_settings")
+    .update({ tech_reviewed_at: new Date().toISOString() })
+    .eq("id", true);
+  if (error) throw error;
+}
 
 /** Motivo legible de un fallo de WooCommerce (sin datos sensibles), para verlo en producción sin abrir los logs. */
 function describeWcError(err: unknown): string {
@@ -30,11 +52,13 @@ export async function getTechPricesData(): Promise<TechPricesData> {
   let reads: Awaited<ReturnType<typeof listCompetitorReads>>;
   let offers: Awaited<ReturnType<typeof listCompetitorPrices>>;
   let dollar: Awaited<ReturnType<typeof getTodayPricingDollar>>;
+  let reviewedAt: string | null;
   try {
-    [reads, offers, dollar] = await Promise.all([
+    [reads, offers, dollar, reviewedAt] = await Promise.all([
       listCompetitorReads(),
       listCompetitorPrices(),
       getTodayPricingDollar().catch(() => null),
+      getTechReviewedAt().catch(() => null),
     ]);
   } catch (err) {
     console.error("[precios] no se pudieron leer los precios de la competencia:", err);
@@ -68,7 +92,7 @@ export async function getTechPricesData(): Promise<TechPricesData> {
         varies: r.varies,
         simple: r.simple,
         colors: r.colors,
-        days: daysSince(r.lastModified, now),
+        days: Math.min(daysSince(r.lastModified, now), reviewedAt ? daysSince(reviewedAt, now) : Infinity),
         matches,
         lowest: lowestMatch(matches),
       };

@@ -14,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  markTechReviewedAction,
   readCompetitorsAction,
   saveTechPricesAction,
   setTechStockAction,
@@ -128,6 +129,16 @@ export function TechPricesPanel({
 
   const stale = rows.filter((r) => r.days > STALE_DAYS).length;
 
+  const [reviewing, startReviewing] = useTransition();
+  const [reviewMsg, setReviewMsg] = useState<string | null>(null);
+  const markReviewed = () => {
+    setReviewMsg(null);
+    startReviewing(async () => {
+      const result = await markTechReviewedAction().catch(() => ({ ok: false as const, error: "No se pudo guardar la revisión." }));
+      if (!result.ok) setReviewMsg(result.error);
+    });
+  };
+
   function collectChanges(): TechPriceChange[] | string {
     const changes: TechPriceChange[] = [];
     for (const r of rows) {
@@ -203,9 +214,23 @@ export function TechPricesPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 text-sm">
           {stale > 0 ? (
-            <p className="font-medium text-amber-700">
-              {stale} precio(s) sin revisar hace más de {STALE_DAYS} días
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-medium text-amber-700">
+                {stale} precio(s) sin revisar hace más de {STALE_DAYS} días
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 px-2 text-xs"
+                onClick={markReviewed}
+                disabled={reviewing}
+              >
+                {reviewing && <Loader2 className="size-3 animate-spin" />}
+                Marcar todo como revisado
+              </Button>
+              {reviewMsg && <span className="text-xs text-destructive">{reviewMsg}</span>}
+            </div>
           ) : (
             <p className="text-emerald-700">Todos los precios se revisaron en los últimos {STALE_DAYS} días.</p>
           )}

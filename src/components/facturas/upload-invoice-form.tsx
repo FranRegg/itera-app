@@ -24,7 +24,6 @@ export function UploadInvoiceForm() {
           name="file"
           type="file"
           accept="image/*,application/pdf"
-          capture="environment"
           required
           className="block w-full text-sm"
         />

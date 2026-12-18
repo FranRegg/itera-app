@@ -1,9 +1,9 @@
 import { SHOP } from "@/lib/shop-info";
 
 /** Hoja A4 en pantalla (en papel ocupa la página). */
-export function Sheet({ children }: { children: React.ReactNode }) {
+export function Sheet({ children, id }: { children: React.ReactNode; id?: string }) {
   return (
-    <div className="sheet mx-auto w-[210mm] min-h-[297mm] bg-white p-[12mm] text-[12px] leading-snug shadow-lg">
+    <div id={id} className="sheet mx-auto w-[210mm] min-h-[297mm] bg-white p-[12mm] text-[12px] leading-snug shadow-lg">
       {children}
     </div>
   );

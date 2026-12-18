@@ -3,6 +3,7 @@ import { getJob } from "@/lib/services/jobs";
 import { PART_TYPE_LABELS, WARRANTY_DAYS, warrantyClauses, warrantyUntil } from "@/lib/jobs/warranty";
 import { SHOP } from "@/lib/shop-info";
 import { PrintButton } from "@/components/print/print-button";
+import { DownloadPdfButton } from "@/components/print/download-pdf-button";
 import { Field, formatDate, Section, Sheet, SheetHeader, Signature } from "@/components/print/sheet";
 
 export const metadata = { title: "Garantía de reparación" };
@@ -40,8 +41,15 @@ export default async function GarantiaPage({ params }: { params: Promise<{ id: s
 
   return (
     <>
-      <PrintButton />
-      <Sheet>
+      <PrintButton>
+        <DownloadPdfButton
+          targetId="hoja-garantia"
+          filename={`Garantía trabajo ${job.job_number}.pdf`}
+          label="Descargar PDF de la garantía"
+          marginMm={0}
+        />
+      </PrintButton>
+      <Sheet id="hoja-garantia">
         <SheetHeader title="Garantía de reparación" number={job.job_number} date={formatDate(deliveredAt)} />
 
         <Section title="Cliente y equipo">

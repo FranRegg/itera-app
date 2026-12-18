@@ -267,9 +267,10 @@ export function TechPricesPanel({
 
       {stockError && <p className="text-sm text-destructive">{stockError}</p>}
 
-      <div className="overflow-x-auto rounded-lg border">
-        <Table>
-          <TableHeader>
+      <div className="overflow-hidden rounded-lg border">
+        {/* La tabla scrollea por dentro para que el encabezado con las tiendas quede fijo arriba. */}
+        <Table containerClassName="max-h-[calc(100dvh-10rem)] overflow-auto">
+          <TableHeader className="sticky top-0 z-10 bg-muted [&_th]:shadow-[inset_0_-1px_0_var(--border)]">
             <TableRow>
               <TableHead>Producto</TableHead>
               <TableHead className="text-right">Tu precio</TableHead>

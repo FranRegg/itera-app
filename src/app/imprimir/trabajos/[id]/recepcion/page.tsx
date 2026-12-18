@@ -4,6 +4,7 @@ import { intakeLines, normalizeIntake } from "@/lib/jobs/intake";
 import { formatMoney } from "@/lib/finance/format";
 import { SHOP } from "@/lib/shop-info";
 import { PrintButton } from "@/components/print/print-button";
+import { DownloadPdfButton } from "@/components/print/download-pdf-button";
 import { Field, formatDate, Section, Sheet, SheetHeader, Signature } from "@/components/print/sheet";
 
 export const metadata = { title: "Recepción de equipo" };
@@ -23,7 +24,9 @@ export default async function RecepcionPage({ params }: { params: Promise<{ id: 
 
   return (
     <>
-      <PrintButton />
+      <PrintButton>
+        <DownloadPdfButton targetId="comprobante-cliente" filename={`Comprobante trabajo ${job.job_number}.pdf`} />
+      </PrintButton>
       <Sheet>
         <SheetHeader title="Recepción de equipo" number={job.job_number} date={formatDate(job.job_date)} />
 
@@ -94,6 +97,28 @@ export default async function RecepcionPage({ params }: { params: Promise<{ id: 
           </div>
         </div>
       </Sheet>
+
+      {/* Versión vertical del comprobante, solo para el PDF (fuera de pantalla). */}
+      <div aria-hidden className="no-print pointer-events-none fixed top-0 -left-[10000px]">
+        <div
+          id="comprobante-cliente"
+          className="w-[300px] rounded-xl border border-slate-300 bg-white px-6 py-8 text-center text-[13px] leading-snug text-slate-900"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt={SHOP.name} className="mx-auto h-24 w-24 object-contain" />
+          <div className="mt-3 text-[11px] font-bold uppercase tracking-wide text-sky-700">Comprobante para el cliente</div>
+          <div className="mt-1 text-[22px] font-bold">Trabajo N° {job.job_number}</div>
+          <div className="mt-1 text-slate-600">{formatDate(job.job_date)}</div>
+          <div className="mt-0.5 font-medium">{device || "Equipo"}</div>
+          <div className="my-4 border-t border-dashed border-slate-300" />
+          <div className="space-y-1 text-[12px] text-slate-600">
+            <div className="font-medium text-slate-800">Presentá este comprobante para retirar tu equipo.</div>
+            <div>Consultas por WhatsApp: {SHOP.whatsapp}</div>
+            <div>{SHOP.instagram}</div>
+            <div>{SHOP.web}</div>
+          </div>
+        </div>
+      </div>
     </>
   );
 }

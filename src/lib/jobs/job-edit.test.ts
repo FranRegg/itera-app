@@ -40,7 +40,7 @@ describe("jobToFormInput", () => {
       historical_materials_cost: 12000,
       labor_price: 38000,
     });
-    expect(result.costs).toEqual([{ description: IMPORTED_COST_LABEL, amount: 12000 }]);
+    expect(result.costs).toEqual([{ description: IMPORTED_COST_LABEL, amount: 12000, currency: "ARS" }]);
     expect(result.manualLabor).toBeNull();
   });
 

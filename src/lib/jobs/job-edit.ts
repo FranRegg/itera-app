@@ -18,7 +18,7 @@ export type EditableJob = {
   historical_materials_cost: number | null;
   labor_is_manual: boolean;
   parts: { article_id: string; quantity: number; unit_cost: number | null; unit_cost_currency: Currency | null }[];
-  costs: { description: string; amount: number }[];
+  costs: { description: string; amount: number; currency: Currency }[];
 };
 
 /** Valores iniciales del formulario en modo edición. */
@@ -42,12 +42,16 @@ export function jobToFormInput(job: EditableJob): JobFormInitial {
     unitCost: p.unit_cost,
     unitCostCurrency: p.unit_cost_currency ?? "ARS",
   }));
-  let costs: JobCostInput[] = job.costs.map((c) => ({ description: c.description, amount: c.amount }));
+  let costs: JobCostInput[] = job.costs.map((c) => ({
+    description: c.description,
+    amount: c.amount,
+    currency: c.currency,
+  }));
 
   // Importados del Excel: insumos como número suelto, sin repuestos ni costos.
   const materials = job.historical_materials_cost ?? 0;
   if (parts.length === 0 && costs.length === 0 && materials > 0) {
-    costs = [{ description: IMPORTED_COST_LABEL, amount: materials }];
+    costs = [{ description: IMPORTED_COST_LABEL, amount: materials, currency: "ARS" }];
   }
 
   const totals = computeJobTotals({

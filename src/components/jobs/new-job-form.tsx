@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { computeJobTotals, partLineArs } from "@/lib/jobs/job-totals";
+import { computeJobTotals, costLineArs, partLineArs } from "@/lib/jobs/job-totals";
 import {
   validateJobInput,
   type JobCostInput,
@@ -99,7 +99,7 @@ export function NewJobForm({
     (init?.parts ?? []).map((p, i) => ({ ...p, key: i + 1 }))
   );
   const [costs, setCosts] = useState<CostRow[]>(() =>
-    (init?.costs ?? []).map((c, i) => ({ ...c, key: 1000 + i }))
+    (init?.costs ?? []).map((c, i) => ({ ...c, currency: c.currency ?? "ARS", key: 1000 + i }))
   );
   const [search, setSearch] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
@@ -215,7 +215,7 @@ export function NewJobForm({
         unitCost: p.unitCost,
         unitCostCurrency: p.unitCostCurrency,
       })),
-      costs: costs.map((c) => ({ description: c.description, amount: c.amount })),
+      costs: costs.map((c) => ({ description: c.description, amount: c.amount, currency: c.currency })),
       payments: paymentInputs,
       status,
       agreedPrice,
@@ -488,7 +488,9 @@ export function NewJobForm({
           <p className="text-sm text-muted-foreground">
             Tercerizados y compras del día que no están en stock. No tocan el stock.
           </p>
-          {costs.map((cost) => (
+          {costs.map((cost) => {
+            const costArs = costLineArs(cost, dolarVenta);
+            return (
             <div key={cost.key} className="flex flex-wrap items-center gap-3">
               <Input
                 className="min-w-48 flex-1"
@@ -496,16 +498,31 @@ export function NewJobForm({
                 value={cost.description}
                 onChange={(e) => updateCost(cost.key, { description: e.target.value })}
               />
-              <Input
-                type="number"
-                min="0"
-                step="any"
-                className="w-32"
-                placeholder="Monto $"
-                onWheel={blurOnWheel}
-                value={cost.amount ?? ""}
-                onChange={(e) => updateCost(cost.key, { amount: toNumber(e.target.value) })}
-              />
+              <div className="flex gap-1">
+                <select
+                  className={selectClass}
+                  value={cost.currency}
+                  onChange={(e) => updateCost(cost.key, { currency: e.target.value as Currency })}
+                >
+                  <option value="ARS">ARS</option>
+                  <option value="USD">USD</option>
+                </select>
+                <Input
+                  type="number"
+                  min="0"
+                  step="any"
+                  className="w-32"
+                  placeholder="Monto"
+                  onWheel={blurOnWheel}
+                  value={cost.amount ?? ""}
+                  onChange={(e) => updateCost(cost.key, { amount: toNumber(e.target.value) })}
+                />
+              </div>
+              {cost.currency === "USD" && (
+                <div className="w-28 text-right text-sm">
+                  {costArs === null ? "falta dólar" : ars.format(costArs)}
+                </div>
+              )}
               <Button
                 type="button"
                 variant="ghost"
@@ -515,13 +532,17 @@ export function NewJobForm({
                 Quitar
               </Button>
             </div>
-          ))}
+            );
+          })}
           <Button
             type="button"
             variant="secondary"
             size="sm"
             onClick={() =>
-              setCosts((prev) => [...prev, { key: nextKey(), description: "", amount: null }])
+              setCosts((prev) => [
+                ...prev,
+                { key: nextKey(), description: "", amount: null, currency: "ARS" },
+              ])
             }
           >
             + Agregar costo externo

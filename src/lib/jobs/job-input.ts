@@ -15,7 +15,7 @@ export type JobPartInput = {
   unitCostCurrency: Currency;
 };
 
-export type JobCostInput = { description: string; amount: number | null };
+export type JobCostInput = { description: string; amount: number | null; currency: Currency };
 
 /** Lo que manda el formulario de "Nuevo trabajo". */
 export type JobFormInput = {
@@ -60,7 +60,7 @@ export type JobPayload = {
     unit_cost_currency: Currency;
     unit_cost_usd: number | null;
   }[];
-  costs: { description: string; amount: number }[];
+  costs: { description: string; amount: number; currency: Currency }[];
   payments: { account_id: string; amount: number; exchange_rate: number; usd_rate: number | null }[];
 };
 
@@ -197,6 +197,7 @@ export function validateJobInput(
       costs: input.costs.map((cost) => ({
         description: cost.description.trim(),
         amount: cost.amount as number,
+        currency: cost.currency === "USD" ? "USD" : "ARS",
       })),
       payments:
         fixedTotal !== undefined

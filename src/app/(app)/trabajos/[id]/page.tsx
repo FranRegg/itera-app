@@ -311,7 +311,9 @@ export default async function TrabajoDetallePage({
               {job.costs.map((cost) => (
                 <TableRow key={cost.id}>
                   <TableCell>{cost.description}</TableCell>
-                  <TableCell className="text-right">{money(cost.amount)}</TableCell>
+                  <TableCell className="text-right">
+                    {cost.currency === "USD" ? formatMoney(Number(cost.amount), "USD") : money(cost.amount)}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

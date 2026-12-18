@@ -87,4 +87,26 @@ describe("computeJobTotals", () => {
     });
     expect(totals.manoDeObra).toBe(-300);
   });
+
+  it("convierte los costos externos en USD con el dólar venta", () => {
+    const totals = computeJobTotals({
+      parts: [],
+      costs: [{ amount: 1000, currency: "ARS" }, { amount: 10, currency: "USD" }],
+      dolarVenta: 1200,
+      total: 50000,
+      manualLabor: null,
+    });
+    expect(totals).toEqual({ insumos: 13000, manoDeObra: 37000, faltaDolar: false });
+  });
+
+  it("marca faltaDolar si hay un costo externo en USD sin dólar venta", () => {
+    const totals = computeJobTotals({
+      parts: [],
+      costs: [{ amount: 10, currency: "USD" }],
+      dolarVenta: null,
+      total: 5000,
+      manualLabor: null,
+    });
+    expect(totals.faltaDolar).toBe(true);
+  });
 });

@@ -117,7 +117,7 @@ describe("validateJobInput", () => {
   });
 
   it("rechaza costos externos sin concepto o sin monto", () => {
-    const result = validateJobInput({ ...base, costs: [{ description: " ", amount: null }] }, accounts);
+    const result = validateJobInput({ ...base, costs: [{ description: " ", amount: null, currency: "ARS" }] }, accounts);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors).toEqual([
@@ -146,7 +146,7 @@ describe("validateJobInput", () => {
           { articleId: "a1", quantity: 1, unitCost: 20, unitCostCurrency: "USD" },
           { articleId: "a2", quantity: 2, unitCost: 6000, unitCostCurrency: "ARS" },
         ],
-        costs: [{ description: " Tercerizado: placa ", amount: 10000 }],
+        costs: [{ description: " Tercerizado: placa ", amount: 10000, currency: "ARS" }],
       },
       accounts
     );
@@ -158,7 +158,7 @@ describe("validateJobInput", () => {
       { article_id: "a1", quantity: 1, unit_cost: 20, unit_cost_currency: "USD", unit_cost_usd: 20 },
       { article_id: "a2", quantity: 2, unit_cost: 6000, unit_cost_currency: "ARS", unit_cost_usd: 5 },
     ]);
-    expect(result.payload.costs).toEqual([{ description: "Tercerizado: placa", amount: 10000 }]);
+    expect(result.payload.costs).toEqual([{ description: "Tercerizado: placa", amount: 10000, currency: "ARS" }]);
   });
 
   it("sin dólar venta, un repuesto en pesos queda sin costo en USD", () => {
@@ -227,7 +227,7 @@ describe("validateJobInput", () => {
         agreedPrice: 250,
         agreedPriceCurrency: "USD",
         payments: [{ accountId: "usd", amount: 250, rate: 1400 }],
-        costs: [{ description: "Tercerizado: batería", amount: 43000 }],
+        costs: [{ description: "Tercerizado: batería", amount: 43000, currency: "ARS" }],
       },
       accounts
     );

@@ -208,6 +208,7 @@ export type JobCost = {
   job_id: string;
   description: string;
   amount: number;
+  currency: Currency;
   created_at: string;
 };
 

@@ -40,7 +40,11 @@ export default async function EditarTrabajoPage({ params }: { params: Promise<{ 
     historical_materials_cost: num(job.historical_materials_cost),
     labor_is_manual: job.labor_is_manual,
     parts,
-    costs: job.costs.map((c) => ({ description: c.description, amount: Number(c.amount) })),
+    costs: job.costs.map((c) => ({
+      description: c.description,
+      amount: Number(c.amount),
+      currency: c.currency ?? "ARS",
+    })),
   });
 
   const pickerArticles = stockForEdit(

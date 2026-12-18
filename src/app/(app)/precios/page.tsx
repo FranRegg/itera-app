@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { listTrackedSources } from "@/lib/services/prices";
 import { listArticles, listCategories } from "@/lib/services/stock";
@@ -19,10 +20,12 @@ import {
 } from "@/components/ui/table";
 import { AddSourceForm } from "@/components/prices/add-source-form";
 import { PriceChecker } from "@/components/prices/price-checker";
-import { ProductArticleSelect } from "@/components/prices/product-article-select";
+import { ArticleOptionsProvider, ProductArticleSelect } from "@/components/prices/product-article-select";
 import { DeleteSourceButton } from "@/components/prices/delete-source-button";
-import { TechPricesPanel } from "@/components/prices/tech-prices-panel";
-import { getTechPricesData } from "@/lib/services/tech-prices";
+import { TechStaleBadge, TechTabContent, TechTabFallback } from "@/components/prices/tech-tab";
+
+/** Lecturas que se muestran en el historial de cada producto (las más recientes). */
+const HISTORY_LIMIT = 10;
 
 const dateTime = new Intl.DateTimeFormat("es-AR", {
   dateStyle: "short",
@@ -35,13 +38,13 @@ function host(url: string): string {
 }
 
 export default async function PreciosPage() {
-  const [sources, articles, categories, settings, withoutCost, tech] = await Promise.all([
+  // Tecnología (lee WooCommerce, lo más lento) no entra acá: carga aparte dentro de su Suspense.
+  const [sources, articles, categories, settings, withoutCost] = await Promise.all([
     listTrackedSources(),
     listArticles(),
     listCategories(),
     getPricingSettings(),
     listArticlesWithoutCost(),
-    getTechPricesData(),
   ]);
   const marginCategories = categories.map((c) => ({
     id: c.id,
@@ -71,14 +74,13 @@ export default async function PreciosPage() {
           <TabsTrigger value="margenes">Márgenes</TabsTrigger>
           <TabsTrigger value="tecnologia">
             Tecnología
-            {tech.stale > 0 && (
-              <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white">
-                {tech.stale}
-              </span>
-            )}
+            <Suspense fallback={null}>
+              <TechStaleBadge />
+            </Suspense>
           </TabsTrigger>
         </TabsList>
         <TabsContent value="proveedores" className="space-y-6">
+          <ArticleOptionsProvider articles={articleOptions}>
 
       <Card>
         <CardHeader>
@@ -191,7 +193,7 @@ export default async function PreciosPage() {
                           <details className="text-xs text-muted-foreground">
                             <summary className="cursor-pointer">Historial</summary>
                             <ul className="mt-1 space-y-0.5">
-                              {p.readings.map((r) => (
+                              {p.readings.slice(0, HISTORY_LIMIT).map((r) => (
                                 <li key={r.read_at}>
                                   {dateTime.format(new Date(r.read_at))}: {formatMoney(r.price, r.currency)}
                                 </li>
@@ -211,7 +213,7 @@ export default async function PreciosPage() {
                         {variation === null ? "—" : `${variation > 0 ? "+" : ""}${variation}%`}
                       </TableCell>
                       <TableCell>
-                        <ProductArticleSelect productId={p.id} articleId={p.article_id} articles={articleOptions} />
+                        <ProductArticleSelect productId={p.id} articleId={p.article_id} />
                       </TableCell>
                     </TableRow>
                   );
@@ -221,6 +223,7 @@ export default async function PreciosPage() {
           </CardContent>
         </Card>
       ))}
+          </ArticleOptionsProvider>
         </TabsContent>
         <TabsContent value="margenes" className="space-y-6">
           <Card>
@@ -260,11 +263,9 @@ export default async function PreciosPage() {
               <CardTitle>Precios de tecnología (USD)</CardTitle>
             </CardHeader>
             <CardContent>
-              {tech.error ? (
-                <p className="text-sm text-destructive">{tech.error}</p>
-              ) : (
-                <TechPricesPanel rows={tech.rows} stores={tech.stores} dollar={tech.dollar} />
-              )}
+              <Suspense fallback={<TechTabFallback />}>
+                <TechTabContent />
+              </Suspense>
             </CardContent>
           </Card>
         </TabsContent>
